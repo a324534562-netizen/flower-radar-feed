@@ -309,7 +309,7 @@ function loadFabric(url,ms){
 }
 function isSingle(){return $('layoutMode').value==='single'}
 function defaultSingle(r){
- return /独版|定位花|中心花|徽章|单幅|中心图|黑白猫形|深底野花|暗底白花|果实与枝叶|原麻小枝|湖蓝大团|黑花绿枝|金底彩色轮花|米底波西米亚|绣感彩花|团花.*圆|圆.*团花|medallion|placement|central.motif|centerpiece/i.test([r.product,r.kind,r.code,r.link,model.label].join(' '))||/1600501234169|1601690040637/.test(r.link)
+ return /独版|定位花|中心花|徽章|单幅|中心图|黑白猫形|深底野花|暗底白花|果实与枝叶|原麻小枝|湖蓝大团|黑花绿枝|金底彩色轮花|米底波西米亚|绣感彩花|团花.*圆|圆.*团花|medallion|placement|central.motif|centerpiece/i.test([r.product,r.kind,r.code,r.link,model.label].join(' '))||/1600501234169/.test(r.link)
 }
 function radial(c){
  const ctx=c.getContext('2d'),n=c.width,d=ctx.getImageData(0,0,n,n).data
@@ -364,6 +364,11 @@ function computeFace(saved){
  setLayout(saved?.layout?saved.layout==='single':model.single)
  if(saved?.scale&&(!isSingle()||saved.layout))$('scaleN').value=saved.scale
  }
+ if(model.draw&&!model.matched){
+ const [axis,detail]=model.signal
+ if(/图案|未知|未分类|自定义/.test(active.kind)&&Math.abs(axis-50)>17)model.kind='多色条纹'
+ if(!saved){model.count=Math.max(2,Math.min(/纹|格|波点/.test(model.kind)?14:5,Math.round(model.count+(detail-11)*.12)));setChoices(active,model.kind);updateModel()}
+ }
  const palette=extract(c)
  if(palette?.length===4){model.p=palette;colors=saved?.colors?.slice()||palette.slice()}
  if(!saved){variant=0;offset=0}
@@ -374,7 +379,7 @@ function computeFace(saved){
  for(let i=0;i<p.length;i+=4)for(let j=i;j<i+3;j++)p[j]+=Math.max(-22,Math.min(22,(p[j]-blurred[j])*.78))
  ctx.putImageData(F,0,0);model.tint=null
  inks();rebuild()
- $('matchInfo').textContent='原图 '+W+' × '+H+' · 选区短边约 '+pixels+' 像素'+(pixels<480?'，细节有限，建议载入高清原稿。':'。')
+ $('matchInfo').textContent=model.draw?'参考选区配色与疏密 · 独立重绘':'原图 '+W+' × '+H+' · 选区短边约 '+pixels+' 像素'+(pixels<480?'，细节有限，建议载入高清原稿。':'。')
 }
 function toned(){
  const c=model.face,n=c.width,key=colors.join()
@@ -390,6 +395,13 @@ function toned(){
  ctx.putImageData(im,0,0);model.tint={canvas,key};return canvas
 }
 function surface(choice,N=720){
+ if(model.draw){
+ const c=paper(N),g=c.getContext('2d')
+ g.scale(N/720,N/720)
+ let state=Array.from(active.link).reduce((s,k)=>(s*31+k.charCodeAt(0))>>>0,5)+offset*739
+ const rng=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
+ return textile(0,model.kind,rng,c,g,[1,.92,1.08][choice],choice)
+ }
  const c=paper(N),g=c.getContext('2d'),src=toned(),n=src.width
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
  if(isSingle()){
@@ -448,7 +460,7 @@ async function readFace(r,url,saved){
  if(url===r.photo&&r.link.includes('1601690040637'))model.initial=[29,51,66,44,96,64,40,76]
  model.frame=((!model.ring||saved?.brown===model.brown)&&saved?.frame||model.initial).slice();model.used=model.frame.slice()
  computeFace(saved);outline();$('areaTools').hidden=false
- $('analysisText').textContent='根据原图面料选区校正角度、提取轮廓和配色。预览可能带有褶皱和阴影，仅供参考，商用前请确认授权。'
+ $('analysisText').textContent=model.draw?designNote():'根据原图面料选区校正角度、提取轮廓和配色。预览可能带有褶皱和阴影，仅供参考，商用前请确认授权。'
  if(saved?.tile)setCustom(saved.tile)
  }catch(err){
  if(active!==r||model.loading!==token)return
@@ -479,7 +491,9 @@ function updateModel(){
  legacy=false;variant=offset=0;colors=model.p.slice();$('scaleN').value=135
  setChoices(active,model.kind);updateModel()
  if(model.prior){model.prior=false;$('options').replaceChildren();$('near').getContext('2d').clearRect(0,0,400,128);$('proofView').getContext('2d').clearRect(0,0,900,420);lockTools(true);readFace(active,active.photo,null);return}
- model.forced=false;model.frame=model.initial.slice();model.used=model.frame.slice();outline();computeFace()
+ model.forced=false
+ if(model.draw){setLayout(model.single);inks();rebuild();$('matchInfo').textContent='独立绘制 · 2400 × 2400 像素导出'}
+ else{model.frame=model.initial.slice();model.used=model.frame.slice();outline();computeFace()}
  $('resetMsg').textContent=(changed?'已恢复':'当前已是')+(active.manual?'导入原图':'原款设置 · A 款 · 疏密 '+$('density').value)+'。'+(data.samples[active.link]?'保存后才会更新待打样。':'')
  }
 }
@@ -529,10 +543,22 @@ function repeats(v,line=false){
 }
 
 function choose(item){
- model=profile(item);setLayout(defaultSingle(item));updateModel()
+ model=profile(item)
+ model.draw=!item.manual&&(!model.matched||(item.cn&&!item.link.startsWith('https://www.ikea.')))
+ if(model.draw){
+ const curated={
+ '青绿连纹':[7,'#fffaf1','#c70c57','#596528','#ffb65b'],
+ '酒红庭院花':[3,'#82182b','#efcf88','#8ca25a','#477f9b'],
+ '金底彩色轮花':[2,'#e8ae32','#ae2337','#116961','#5291ad'],
+ '绿底橘花':[4,'#79965d','#ff9644','#234f40','#fff4d6'],
+ '深咖古典团花':[2,'#46332c','#f4dabe','#70836a','#c3995e']}
+ let spec=curated[model.label];if(spec){model.count=spec[0];model.p=spec.slice(1)}
+ }
+ setLayout(defaultSingle(item));updateModel()
 
  let old=data.samples[item.link],slug=item.link.split('/').filter(Boolean).pop(),digits=slug.match(/(\d{8})$/)
  let id='res'+(digits?digits[1]:Math.abs([...slug].reduce((a,x)=>(a*31+x.charCodeAt(0))|0,0)).toString(36))
+ if(model.draw&&old&&!old.redrawn)old={...old,colors:model.p.slice(),layout:undefined,density:null,scale:null,off:0,v:0,shape:undefined}
  let k=model.kind;legacy=false;let same=old?.kind===k&&old?.v<3;if(same&&old?.density){$('density').value=old.density;$('densityVal').textContent=old.density}
  let r=active={...item,id,series:slug.replace(/^outdoor-indoor-/,'').split('-').slice(0,2).join('-'),name:item.kind+' · '+item.product}
  let ref=make('div','','actual');ref.append(photo(r,true));$('sourcePanel').replaceChildren(ref);$('sourcePanel').onclick=()=>$('photoOpen').click()
@@ -548,17 +574,26 @@ function choose(item){
  colors=same?old.colors.slice():model.p.slice()
  if(!item.manual)$('analysisText').textContent=legacy?'已保留旧方案。点「恢复原款设置」预览新版，保存后替换。':model.label+' · 三款保留主题和配色，参考原图疏密调整纹样。设计为重新绘制，商用前请复核版权。'
   $('pick').showModal();$('pick').scrollTop=0;inks()
- $('areaTools').open=false;$('areaTools').hidden=true;$('areaNote').textContent='';corner=-1
+ $('srcFile').previousElementSibling.hidden=!!model.draw; $('areaTools').open=false;$('areaTools').hidden=true;$('areaNote').textContent='';corner=-1
  $('analysisText').textContent='正在读取面料区域。';$('done').textContent=$('feedback').textContent=$('resetMsg').textContent=$('notes').value=''
  $('mockLabel').textContent='04　版型模拟';$('options').replaceChildren();$('zoomBox').hidden=true;custom=null;drafts=[];epoch++
  for(let id of ['proofView','near'])$(id).getContext('2d').clearRect(0,0,1000,1000)
  lockTools(true)
- if(old&&!old.frame&&!defaultSingle(r)){model.prior=true;rebuild();$('matchInfo').textContent='旧版待打样 · 点恢复原款设置可重新读取原图';if(old.tile)setCustom(old.tile)}
+ if(model.draw&&model.matched){
+ model.single=defaultSingle(r)
+ setLayout(old?.layout?old.layout==='single':model.single)
+ if(old?.scale)$('scaleN').value=old.scale
+ if(model.label==='金底彩色轮花'&&old?.shape==null)$('shape').selectedIndex=2
+ model.face=true
+ $('analysisText').textContent=designNote()
+ $('matchInfo').textContent='独立绘制 · 2400 × 2400 像素导出'
+ rebuild();if(old?.tile)setCustom(old.tile)
+ }else if(old&&!old.frame&&!defaultSingle(r)&&!model.draw){model.prior=true;rebuild();$('matchInfo').textContent='旧版待打样 · 点恢复原款设置可重新读取原图';if(old.tile)setCustom(old.tile)}
  else readFace(r,old?.localFace||r.photo,old)
 
 }
 $('confirmSample').onclick=()=>{
- data.samples[active.link]={brown:model.brown,layout:$('layoutMode').value,frame:model.used,localFace:model.localFace,density:legacy?null:+$('density').value,v:variant,kind:$('direction').value,off:offset,colors:[...colors],shape:$('shape').selectedIndex,scale:$('scaleN').value,tile:custom?custom.toDataURL('image/png'):null}
+ data.samples[active.link]={redrawn:model.draw,brown:model.brown,layout:$('layoutMode').value,frame:model.used,localFace:model.localFace,density:legacy?null:+$('density').value,v:variant,kind:$('direction').value,off:offset,colors:[...colors],shape:$('shape').selectedIndex,scale:$('scaleN').value,tile:custom?custom.toDataURL('image/png'):null}
  if(persist()){$('done').textContent='已保存，请到「待打样」继续编辑';$('mark').hidden=false;render()}
 }
 
@@ -616,8 +651,12 @@ function extraTile(g,kind,v,base,ink,leaf,accent){
 
 Object.assign(byKind,{'锦缎':['镜轴花冠','繁密卷叶','大幅徽章','双列宫花'],'藤蔓':['弯枝相连','簇生双花','卷叶大花','细藤斜展'],'团花':['环形团簇','细珠小轮','大幅放射','重瓣圆花'],'彩织':['彩绘纬线','细密碎织','宽幅断笔','错层色斑'],'连环格':['四瓣连环','细线花窗','大环套叠','双线圆格']})
 const artNames={'花卉':['主花与侧枝','密铺花径','大花叠瓣','斜向枝簇'],'枝叶':['连枝花丛','交错藤叶','大片叶丛','散枝小苞'],'热带叶':['长叶交错','羽叶密林','大叶叠影','斜展棕枝'],'佩斯利':['卷尾嵌花','细密珠边','宽幅腰果','枝花穿插'],'方格':['双向交织','细格错织','宽幅叠格','细线包边'],'波点':['椭圆散点','细密点阵','大点交错','大小圆点'],'细条纹':['自然单线','双线间隔','疏密变化','纱线断纹'],'多色条纹':['原调色带','细条穿插','宽幅织带','双线边饰'],'人字纹':['细密斜织','窄幅双脊','宽带折线','断纹细织']}
-function variantName(i){if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
-function textile(v,kind,rnd,c,g,ratio){
+function designNote(){
+ const desc={'青绿连纹':'粉色小花 · 橄榄绿双叶 · 米白底','金底彩色轮花':'金底轮花 · 红绿长瓣 · 对称花心','酒红庭院花':'酒红底 · 蓝红花簇 · 绿叶小花','绿底橘花':'绿底长叶 · 橘白菊花 · 交错枝条'}
+ return (desc[model.label]||model.label)+'。仅绘制印花元素，效果图另行模拟。'
+}
+function variantName(i){if(model.draw)return (isSingle()?['单幅居中','加宽留边','轻转构图']:['原款节奏','细致变奏','舒展变奏'])[i];if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
+function textile(v,kind,rnd,c,g,ratio,choice=0){
  const [bg,a,b,d]=colors,key=active.series||'',tau=Math.PI*2
  const greg=key==='gregoire-prima',night=key==='clemens-noir',mono=key==='sophia',ink=key==='pom-pom',shrub=kind==='枝叶'
  const mix=(x,y,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(x.slice(i,i+2),16)*(1-f)+parseInt(y.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('')
@@ -691,12 +730,182 @@ function textile(v,kind,rnd,c,g,ratio){
  for(let j=0;j<4;j++)at(j*8,12-j*12,j*.25+.36,.65,()=>blade(j%2?a:b,1.4))
  g.restore()}
  at(0,-29,0,.58,()=>flower(a,8,2))}
- function cloth(){
+ function cloth(){if(model.draw)return c;
  let im=g.getImageData(0,0,720,720),px=im.data
  for(let i=0;i<px.length;i+=4){let x=i/4%720,y=Math.floor(i/2880),f=(rnd()-.5)*16+(x%3-1)*3+(y%4-1.5)*2+2*Math.sin(x*3+y*.04)
  for(let h=0;h<3;h++)px[i+h]+=f}
  g.putImageData(im,0,0);return c}
  g.fillStyle=bg;g.fillRect(0,0,720,720)
+ if(model.draw){ // Path artwork is rendered directly at the requested pixel size.
+ const name=model.label,V=choice,solo=isSingle(),D=+$('density').value
+ g.lineJoin='round';g.lineCap='round'
+ const ivory='#fff1ca',coal='#42252d'
+ function ellipse(x,y,w,h,tilt,fill,line,width=1){
+ g.beginPath();g.ellipse(x,y,w,h,tilt,0,tau)
+ if(fill){g.fillStyle=fill;g.fill()}
+ if(line){g.strokeStyle=line;g.lineWidth=width;g.stroke()}}
+ function orbit(n,angle,fn){for(let j=0;j<n;j++)at(0,0,angle+j*tau/n,1,()=>fn(j))}
+ function roundel(r,col,w){ellipse(0,0,r,r,0,null,col,w)}
+ function vine(col){
+ path('M0 0 C-24 -48 25 -76 9 -132',null,shade(col,-.27),2.3)
+ for(let j=0;j<8;j++)at(-7*Math.sin(6*j/8),-13-j*14,(j%2?1:-1)*(1.44-j*.09),.94-j*.045,()=>{
+ const p='M0 0 Q-21 -21 3 -56 Q19 -21 0 0'
+ path(p,shade(col,rnd()*.32-.11),shade(col,-.25),.7)
+ path('M0 0 Q-6 -20 3 -54',null,shade(col,.58),1.2)
+ for(let z=1;z<6;z++)path('M-2 '+(-z*7)+' l9 -9',null,shade(col,.4),.7)
+ }) }
+ function rosette(col){
+ for(let i=0;i<5;i++)orbit(8-i,i*.69,j=>at(0,0,0,1-i*.173,()=>{
+ const h=shade(col,-.12*i+.06*Math.cos(j*2))
+ path('M-23 -19 Q-43 -44 -16 -49 Q4 -62 20 -48 Q39 -39 18 -16 Q-3 -3 -23 -19',h,shade(h,-.28),1)
+ path('M-29 -36 Q-5 -61 26 -41 Q4 -48 -6 -38 Q-18 -34 -29 -36',shade(h,.54))
+ path('M-24 -30 Q-5 -11 18 -27 Q-8 0 -24 -30',shade(h,-.32))
+ }))
+ circ(0,0,5,shade(col,-.6));path('M-8 -2 Q1 -10 4 -2 Q6 6 -3 3',null,shade(col,.4),2)}
+ function tuft(col){
+ for(let i=0;i<3;i++)orbit(29-6*i,i*.14,()=>at(0,0,rnd()*.07,1-i*.22,()=>{
+ let tone=shade(col,.27*rnd()-.13-i*.06)
+ path('M0 -5 Q-7 -39 -2 -58 Q2 -72 5 -56 Q8 -36 0 -5',tone,shade(tone,-.18),.8)
+ path('M0 -12 Q4 -38 0 -58',null,shade(tone,.58),1.25)
+ }))
+ circ(0,0,12,'#ba722c')
+ for(let i=0;i<48;i++)circ(Math.cos(i*2.4)*Math.sqrt(i)*1.64,Math.sin(i*2.4)*Math.sqrt(i)*1.64,1.5,i%3?'#ffe98a':'#74351c')}
+ function field(n,fn){
+ const step=720/n
+ for(let layer=0;layer<2;layer++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+ let id=i+j*n,state=(id+1)*9847+offset*991+layer*713+V*173
+ const original=rnd;rnd=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
+ let xx=(i+.48+(j%2?.45:0)+(rnd()-.5)*.44)*step,yy=(j+.49+(rnd()-.5)*.48)*step
+ let rot=(rnd()-.5)*2.9,sz=step/215*(.8+rnd()*.35)*[1,.94,1.05][V],start=state
+ for(let dx of [-720,0,720])for(let dy of [-720,0,720]){
+ if(xx+dx< -step*1.55||xx+dx>720+step*1.55||yy+dy< -step*1.55||yy+dy>720+step*1.55)continue
+ state=start;at(xx+dx,yy+dy,rot,sz,()=>fn(id,layer))}
+ rnd=original}}
+ function medal(){
+ const ink='#532731',teal=b,red=a,cream='#fff2bb'
+ circ(0,0,335,teal);roundel(332,cream,5);roundel(322,red,8)
+ orbit(120,0,i=>circ(0,-322,2.4,i%2?cream:bg))
+ orbit(16,.196,j=>{
+ const fill=j%2?bg:shade(bg,.16)
+ path('M0 -115 C-18 -166 -81 -207 -51 -266 Q-45 -290 -19 -292 L0 -313 L19 -292 Q45 -290 51 -266 C81 -207 18 -166 0 -115',fill,ink,4)
+ path('M0 -134 Q-82 -259 -16 -285 L0 -299 L16 -285 Q82 -259 0 -134Z',null,cream,4)
+ path('M0 -150 Q-65 -257 -14 -277 L0 -291 L14 -277 Q65 -257 0 -150Z',null,teal,2.5)
+ at(0,-242,j*.34,1,()=>{
+ orbit(6,0,i=>{ellipse(0,-16,6,14,0,i%2?red:teal,ink,1.6);circ(0,-20,2.5,cream)})
+ circ(0,0,8,ink);circ(0,0,4,bg)})
+ for(let t of [-1,1])at(t*28,-218,t*.22,.55,()=>{path('M0 0 C-19 -13 -24 19 1 20 Q16 21 10 35',null,red,4);circ(0,0,5,teal)})
+ })
+ orbit(16,0,j=>{
+ const color=j%2?red:teal
+ path('M0 -27 C-11 -85 -76 -160 0 -218 C76 -160 11 -85 0 -27',color,ink,5)
+ path('M0 -61 Q-56 -150 0 -209 Q56 -150 0 -61',null,cream,3)
+ path('M0 -61 L0 -190',null,bg,2)
+ for(let k=0;k<5;k++)for(let m of [-1,1])ellipse(m*(8+1.7*k),-110-13*k,3.6,9,m*.68,k%2?cream:bg)
+ circ(0,-183,9,ink);circ(0,-183,5,cream);circ(0,-183,3,d)
+ })
+ circ(0,0,68,bg);roundel(66,ink,4);roundel(60,cream,3)
+ orbit(12,0,i=>{ellipse(0,-36,7,20,0,i%2?teal:red,ink,1.5);circ(0,-45,3,cream)})
+ circ(0,0,19,ink);circ(0,0,13,d);circ(0,0,6,cream)}
+ function framed(){
+ const metal=d
+ circ(0,0,334,bg);roundel(323,metal,16);roundel(303,a,3);roundel(255,metal,5);roundel(247,a,1.8)
+ orbit(112,0,()=>{ellipse(0,-324,3.5,8,.64,a);circ(0,-311,1.8,a)})
+ orbit(20,0,j=>{
+ path('M-42 -266 C-9 -319 8 -232 41 -289',null,metal,4)
+ for(let t of [-1,1])ellipse(24*t,-277,5,14,t*1.2,b,metal,1)
+ at(0,-280,j*.32,.33,()=>rosette(j%2?a:'#d29e84'))})
+ orbit(8,.32,()=>{
+ path('M-70 -183 Q-39 -242 0 -213 C64 -156 44 -259 83 -205',null,d,5)
+ for(let t of [-1,1])at(t*43,-210,t*.9,.49,()=>blade(d,1.35))})
+ orbit(7,.16,()=>at(0,-44,.42,.97,()=>vine(b)))
+ for(let [x,y,z,col] of [[-70,-30,1.33,'#dea291'],[56,-62,1.42,a],[20,60,1.29,'#eac6b3']])at(x,y,x,.98*z,()=>rosette(col))}
+ if(name==='金底彩色轮花'||name==='深咖古典团花'||kind==='团花'&&solo){
+ const n=solo?1:Math.min(5,D)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++)at((i+.5)*720/n,(j+.5)*720/n,.033*offset+V*.085,[1,.935,.975][V]/n,()=>{
+ if(name==='深咖古典团花')framed()
+ else if(name==='金底彩色轮花')medal()
+ else{orbit(8,.2,()=>at(0,-222,.1,1.28,()=>mandala(b)));at(0,0,.5,2,()=>mandala(a));roundel(334,d,6)}
+ })
+ return c}
+ if(name==='青绿连纹'||name==='粉红小花'){
+ const n=solo?1:D,step=720/n
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+ at((i+.5)*step,(j+.5)*step,(V*.06+offset*.09)*((i+j)%2?1:-1),step/100*[1,.92,1.05][V],()=>{
+ path('M0 32 L0 -7',null,b,3)
+ for(let m of [-1,1]){g.save();g.scale(m,1)
+ path('M0 23 Q-22 24 -29 6 Q-12 5 0 23 M0 12 Q-14 1 -12 -4 Q-2 -5 0 12',b)
+ path('M-3 21 L-23 10',null,shade(b,.52),1.1)
+ path('M0 -4 Q-25 -3 -29 -27 Q-11 -27 0 -4',a,shade(a,-.18),1)
+ path('M0 -6 Q-20 -12 -14 -35 Q-4 -30 0 -6',shade(a,.32));g.restore()}
+ path('M0 -5 Q-12 -22 0 -39 Q12 -22 0 -5',a)
+ path('M-18 -5 L0 -1 L18 -5 Q8 7 0 4 Q-8 7 -18 -5',b);circ(0,-15,2.7,d)
+ })}
+ return c}
+ if(solo&&['花卉','枝叶','热带叶','藤蔓','佩斯利'].includes(kind)){
+ at(360,360,.06*V+.07*offset,[1,.91,.96][V],()=>{
+ const n=5+Math.round((model.signal?.[1]||10)/6)%4
+ orbit(n,.31,j=>at(0,-28,.16,1.78,()=>{if(kind==='热带叶')palm(j%2?b:a,true);else vine(j%2?b:shade(b,.18))}))
+ if(kind==='佩斯利')orbit(5,.6,j=>at(0,-173,.42,1.32,()=>paisley(j%2?a:d)))
+ else if(kind==='花卉'){
+ orbit(5,.3,j=>at(0,-133,j,1.02,()=>rosette(j%2?a:d)))
+ at(0,0,.1,1.48,()=>rosette(a))
+ }else at(0,0,.2,1.45,()=>flower(a,8))
+ })
+ return c}
+ if(name==='绿底橘花'){
+ field(solo?3:D,(i,top)=>{
+ if(!top){
+ for(let j=0;j<8;j++)at(j*16-64,115,-.61+j*.14,1.5+rnd()*.62,()=>{
+ let tone=[b,shade(bg,-.32),shade(bg,.24),shade(b,.18)][j%4]
+ path('M0 0 Q-35 -80 35 -158 Q-18 -78 0 0',tone)
+ path('M0 0 Q-29 -87 35 -158',null,shade(tone,-.19),1.2)})
+ at(-52,80,.47,1.5,()=>vine(b))
+ for(let j=0;j<4;j++)at(46,-12,j*.58,.85,()=>blade(shade(bg,-.29),1.12))
+ }else{
+ at(4,4,.6,.68+rnd()*.24,()=>tuft(i%4===2?d:a))
+ at(75,-44,.72,.44,()=>tuft(i%2?d:a))
+ }})
+ return c}
+ if(name==='绣感彩花'&&solo){
+ at(360,360,V*.14+offset*.08,[1,.94,.97][V],()=>{
+ for(let j=0;j<8;j++)at(0,0,j*tau/8,1,()=>{
+ path('M0 -49 C-128 -150 88 -213 0 -310',null,b,5)
+ for(let k=0;k<5;k++)at(18*Math.sin(k*2),-104-k*37,(k%2?1:-1)*.91,.97,()=>blade(k%2?b:shade(b,.23),1.53))
+ at(0,-265,0,.76,()=>flower(j%2?a:d,7))
+ at(-68,-178,.68,.45,()=>rosette(a))
+ })
+ at(0,0,0,1.68,()=>rosette(a))})
+ return c}
+ if(name==='黑白植物卷藤'){
+ field(solo?2:D,(i,front)=>{
+ if(!front){
+ for(let j=0;j<4;j++)at(6,2,j*1.57,.88+rnd()*.34,()=>{
+ path('M0 12 C55 -8 -20 -86 39 -130',null,a,1.9)
+ for(let h=0;h<7;h++)at(18+8*Math.sin(h),-16*h,(h%2?1:-1)*1.19,.72,()=>{
+ path('M0 0 Q-14 -23 2 -46 Q25 -8 0 0',bg,a,1.8)
+ for(let t=-1;t<=1;t++)path('M0 0 Q'+(14*t)+' -17 2 -44',null,a,1.3)
+ })})
+ }else{
+ orbit(7,.18,j=>at(0,0,0,.74,()=>{
+ path('M0 0 C-57 -60 44 -85 0 0',bg,a,2.1)
+ for(let n=-4;n<5;n++)path('M0 0 Q'+(n*5)+' -25 0 -52',null,a,1.1)
+ }));circ(0,0,9,a)
+ }})
+ return c}
+ if(['酒红庭院花','米底玫瑰枝','暖黄小花','咖色碎花','绣感彩花'].includes(name)){
+ const red=name==='酒红庭院花',small=name==='咖色碎花',yellow=name==='暖黄小花'
+ field(solo?2:D,(i,top)=>{
+ if(!top){
+ path('M-123 93 Q-47 130 6 -16 Q18 -69 144 -68',null,shade(b,-.25),3)
+ for(let j=0;j<(small?5:3);j++)at(-32+j*23,15,j*2.04+i*.35,1.16,()=>vine(shade(b,rnd()*.4-.12)))
+ }else{
+ const col=red?(i%3===0?d:'#cc3c36'):a
+ at(0,0,.48,small?1.13:.87,()=>rosette(col))
+ at(67,-49,-.45,.55,()=>rosette(i%2?a:d))
+ for(let j=0;j<3;j++)at(-78+j*22,32+j*12,j,.23+rnd()*.2,()=>flower(yellow?d:a,5))
+ }})
+ return c}
+}
  const inc=offset%3,turn=offset%2
  if(kind==='多色条纹'&&model.label==='柔彩拼布'){
  const sky=mix(a,bg,.47),coal=shade(a,-.77),sage=d,ochre=mix('#e2c35b',bg,.27),rose=mix(b,bg,.48)
