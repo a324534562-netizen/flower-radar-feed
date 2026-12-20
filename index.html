@@ -5,7 +5,7 @@
 </style>
 <header><strong><span>✽</span> 花型雷达</strong><button id="reload">↻ 检查更新</button></header>
 <h1 id="heading">每日选款</h1><p id="status" aria-live="polite">正在读取商品目录…</p>
-<div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
+<div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><button id="newCN"></button><button id="newUS"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
 <style>
 #cnBox{padding:16px;background:#eaf0e8;border:1px solid #ceddcf;border-radius:16px;margin-bottom:15px}
 #cnBox section{margin:9px 0}#cnBox input,#cnBox select{max-width:100%;min-width:0}#cnBox input[type=url]{flex:1;min-width:145px}#cnBox summary{cursor:pointer;font-weight:bold}#cnBox a{background:white}#cnBox small{display:block}
@@ -84,8 +84,8 @@ try{stars=new Set(JSON.parse(localStorage.getItem('radarStaffLikes')||'[]'))}cat
 const chinaRows=[{"cn":true,"link":"https://www.alibaba.com/product-detail/American-Luxury-Square-Chair-Seat-Cushion_1601488566755.html","photo":"https://s.alicdn.com/@sc04/kf/Hae86c34213714fbe947c678ee85d2dc5w.png_300x300.png","product":"椅垫","kind":"花卉","brand":"阿里巴巴国际站","code":"酒红庭院花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Wholesale-Custom-Bohemian-Floral-Outdoor-Seat_1601933816969.html","photo":"https://s.alicdn.com/@sc04/kf/H7d9e519a3219431a8a1906636145ee369.png_300x300.png","product":"户外坐垫","kind":"团花","brand":"阿里巴巴国际站","code":"米底波西米亚","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Round-Outdoor-Seat-Cushions-Pillow-100_1601810195061.html","photo":"https://s.alicdn.com/@sc04/kf/H7626b752388e4c1eb9c2a41d908fa7adJ.png_300x300.png","product":"圆坐垫","kind":"花卉","brand":"阿里巴巴国际站","code":"米底玫瑰枝","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/ChenilleAmerican-Style-Chair-Cushion-Suitable-All_1601690040637.html","photo":"https://s.alicdn.com/@sc04/kf/H5e8f691991cb4d44bb12add40d8a0842e.jpg_300x300.jpg","product":"椅垫","kind":"花卉","brand":"阿里巴巴国际站","code":"绿底橘花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Square-Printed-Seat-Cushion-Thickened-Soft_1601965912051.html","photo":"https://s.alicdn.com/@sc04/kf/H07949b046b854c1abc852ac952c5bb378.jpg_300x300.jpg","product":"坐垫","kind":"方格","brand":"阿里巴巴国际站","code":"浅蓝窗格","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Boho-Floral-Printed-Square-Seat-Cushion_1601776770655.html","photo":"https://s.alicdn.com/@sc04/kf/Habb0b9eade314bd798a0c9da25693bd8j.jpg_300x300.jpg","product":"椅垫","kind":"花卉","brand":"阿里巴巴国际站","code":"暖黄小花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Vintage-Chair-Cushion-Seat-Pad-High_1600501234169.html","photo":"https://s.alicdn.com/@sc04/kf/H43e54063a3ef43c2a024556ce9b5269dn.jpg_300x300.jpg","product":"圆坐垫","kind":"团花","brand":"阿里巴巴国际站","code":"深咖古典团花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Seat-Cushion-Decorative-Printed-Chinese-Style_1601647381202.html","photo":"https://s.alicdn.com/@sc04/kf/H4da9fa66db224a91a2647413bd376f08l.jpg_300x300.jpg","product":"坐垫","kind":"团花","brand":"阿里巴巴国际站","code":"金底彩色轮花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/40x40cm-Square-Vintage-Ethnic-Seat-Mat_1601912459637.html","photo":"https://s.alicdn.com/@sc04/kf/H4adfd178acd84f24b006c3c91ae582bd8.jpg_300x300.jpg","product":"坐垫","kind":"佩斯利","brand":"阿里巴巴国际站","code":"靛蓝民族卷纹","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Square-Polyester-Upholstery-Soft-Cushion-Protect_1600181904298.html","photo":"https://s.alicdn.com/@sc04/kf/Hda0575e072044be68783554118acd8abo.jpg_300x300.jpg","product":"坐垫","kind":"方格","brand":"阿里巴巴国际站","code":"蓝白棋盘格","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Luxury-Throw-Pillow-Covers-45x45-50x50_1600871822074.html","photo":"https://s.alicdn.com/@sc04/kf/H278cda4a892a47da94bee737167a7c24d.png_300x300.png","product":"抱枕套","kind":"藤蔓","brand":"阿里巴巴国际站","code":"黑白植物卷藤","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Vintage-Dark-Brown-FlowersPillow-Covers-Boho_1601758625987.html","photo":"https://s.alicdn.com/@sc04/kf/H4c669ef9faea490a8e2366f75cd4ea51T.jpg_300x300.jpg","product":"抱枕套","kind":"花卉","brand":"阿里巴巴国际站","code":"咖色碎花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Throw-Pillow-Covers-Embroidery-Floral-Pattern_1601024978445.html","photo":"https://s.alicdn.com/@sc04/kf/H69d7a8c065ff4aa5a7851214a6a0f121k.jpg_300x300.jpg","product":"抱枕套","kind":"花卉","brand":"阿里巴巴国际站","code":"绣感彩花","date":"2026-12-20"},{"cn":true,"link":"https://www.alibaba.com/product-detail/Floral-Print-Ruffled-Edge-Cushion-Cover_1601982320614.html","photo":"https://s.alicdn.com/@sc04/kf/H1b7d93171ab942fbbff3ae9a40755752g.jpg_300x300.jpg","product":"抱枕套","kind":"连环格","brand":"阿里巴巴国际站","code":"青绿连纹","date":"2026-12-20"},{"link": "https://www.ikea.cn/cn/zh/p/tjassie-ti-ya-xi-yi-zi-dian-lan-se-bai-se-fang-ge-tu-an-60636908/", "photo": "https://file.app.ikea.cn/cn/zh/images/products/tjassie-ti-ya-xi-yi-zi-dian-lan-se-bai-se-fang-ge-tu-an__1521554_pe1013309_s5.jpg", "product": "椅垫", "kind": "方格", "cn": true, "brand": "宜家中国", "code": "中国 · 60636908", "date": "2026-12-20"}, {"link": "https://www.ikea.cn/cn/zh/p/maevinn-ma-wei-ning-dian-tao-duo-se-hua-hui-tu-an-80615127/", "photo": "https://file.app.ikea.cn/cn/zh/images/products/maevinn-ma-wei-ning-dian-tao-duo-se-hua-hui-tu-an__1428994_pe981721_s5.jpg", "product": "抱枕套", "kind": "花卉", "cn": true, "brand": "宜家中国", "code": "中国 · 80615127", "date": "2026-12-20"}, {"link": "https://www.ikea.cn/cn/zh/p/maevinn-ma-wei-ning-dian-tao-duo-se-tiao-wen-tu-an-80615113/", "photo": "https://file.app.ikea.cn/cn/zh/images/products/maevinn-ma-wei-ning-dian-tao-duo-se-tiao-wen-tu-an__1428998_pe981724_s5.jpg", "product": "抱枕套", "kind": "多色条纹", "cn": true, "brand": "宜家中国", "code": "中国 · 80615113", "date": "2026-12-20"}, {"link": "https://www.ikea.cn/cn/zh/p/maevinn-ma-wei-ning-dian-tao-hui-bai-hei-se-hua-hui-tu-an-20601623/", "photo": "https://file.app.ikea.cn/cn/zh/images/products/maevinn-ma-wei-ning-dian-tao-hui-bai-hei-se-hua-hui-tu-an__1382290_pe962244_s5.jpg", "product": "抱枕套", "kind": "花卉", "cn": true, "brand": "宜家中国", "code": "中国 · 20601623", "date": "2026-12-20"}]
 let cnReport='正在核对中国选款库…'
 function cnSummary(){
- let n=chinaRows.filter(r=>r.brand==='阿里巴巴国际站').length
- $('cnGo').textContent='中国市场 '+chinaRows.length+' 款 · 阿里巴巴国际站 '+n+' 款 ↗'
+ const cnAll=[...new Map([...chinaRows,...days.flatMap(d=>d.rows.filter(x=>x.cn))].map(x=>[x.link,x])).values()];let n=cnAll.filter(r=>r.brand==='阿里巴巴国际站').length
+ $('cnGo').textContent='中国市场 '+cnAll.length+' 款 · 阿里巴巴国际站 '+n+' 款 ↗'
  $('cnCheck').textContent=cnReport
 }
 function applyCN(rows){
@@ -153,12 +153,12 @@ $('cnForm').onsubmit=async e=>{
 function options(id,prompt,items){const e=$(id),old=e.value;e.replaceChildren(new Option(prompt,''),...items.map(([t,v])=>new Option(t,v)));e.value=old;if(e.selectedIndex<0)e.selectedIndex=0}
 function install(d){
  if(!Array.isArray(d)||!d.length)throw Error()
- let next=d.map(x=>{if(!/^20\d\d-\d\d-\d\d$/.test(x.day))throw Error()
+ let today=new Date(Date.now()+28800000).toISOString().slice(0,10);let next=d.filter(x=>x.day<=today).map(x=>{if(!/^20\d\d-\d\d-\d\d$/.test(x.day))throw Error()
  return {day:x.day,rows:x.rows.map((r,i)=>{
- if(!/^https:\/\/(pillowperfect\.com|www\.ikea\.(com|cn))\//.test(r.link)||!/^https:\/\/(pillowperfect\.com|www\.ikea\.com|file\.app\.ikea\.cn)\//.test(r.photo))throw Error()
- return {...r,date:x.day,code:x.day.slice(5)+' · '+String(i+1).padStart(2,'0'),cn:r.link.startsWith('https://www.ikea.cn/'),brand:r.link.startsWith('https://www.ikea.cn/')?'宜家中国':r.link.includes('pillowperfect.com')?'Pillow Perfect':'IKEA 宜家'}
+ if(!/^https:\/\/(www\.alibaba\.com|pillowperfect\.com|www\.ikea\.(com|cn))\//.test(r.link)||!/^https:\/\/(s\.alicdn\.com|pillowperfect\.com|www\.ikea\.com|file\.app\.ikea\.cn)\//.test(r.photo))throw Error()
+ return {...r,date:x.day,code:x.day.slice(5)+' · '+String(i+1).padStart(2,'0'),cn:/^https:\/\/www\.(ikea\.cn|alibaba\.com)\//.test(r.link),brand:r.link.startsWith('https://www.alibaba.com/')?'阿里巴巴国际站':r.link.startsWith('https://www.ikea.cn/')?'宜家中国':r.link.includes('pillowperfect.com')?'Pillow Perfect':'IKEA 宜家'}
  })}}).sort((a,b)=>b.day.localeCompare(a.day))
- days=next
+ if(!next.length)throw Error();days=next;cnSummary()
  options('dates','历史日报',days.map(x=>[x.day+' · '+x.rows.length+' 款',x.day]))
  refreshFilters();render()
 }
@@ -180,14 +180,18 @@ function render(){
  const latest=days[0]||{day:'暂无日报',rows:[]},all=days.flatMap(x=>x.rows),q=$('query').value.trim().toLowerCase()
  const extra=chinaRows.filter(r=>!all.some(x=>x.link===r.link))
  all.push(...data.mine,...extra)
- let list=cnActive()?all.filter(r=>r.cn&&(!$('cnFilter').value||r.brand===$('cnFilter').value)).sort((a,b)=>Number(a.brand==='宜家中国')-Number(b.brand==='宜家中国')||b.date.localeCompare(a.date)):mode==='mine'?data.mine:mode==='samples'?all.filter(r=>data.samples[r.link]):mode==='latest'?latest.rows:mode==='all'?all:mode==='stars'?all.filter(r=>stars.has(r.link)):all.filter(r=>r.date===mode)
+ const cnNew=latest.rows.filter(x=>x.cn).length
+ $('newCN').textContent=latest.day+' · 中国 '+cnNew+' 款'
+ $('newUS').textContent=latest.day+' · 国外 '+(latest.rows.length-cnNew)+' 款'
+ let list=mode==='newCN'||mode==='newUS'?latest.rows.filter(x=>!!x.cn===(mode==='newCN')):cnActive()?all.filter(r=>r.cn&&(!$('cnFilter').value||r.brand===$('cnFilter').value)).sort((a,b)=>b.date.localeCompare(a.date)||Number(a.brand==='宜家中国')-Number(b.brand==='宜家中国')):mode==='mine'?data.mine:mode==='samples'?all.filter(r=>data.samples[r.link]):mode==='latest'?latest.rows:mode==='all'?all:mode==='stars'?all.filter(r=>stars.has(r.link)):all.filter(r=>r.date===mode)
  $('heading').textContent=mode==='mine'?'我的花型':mode==='samples'?'待打样':mode==='stars'?'我的收藏':mode==='all'?'全部花型':(mode==='latest'?latest.day:mode)+' 选款'
  $('status').textContent=(offline?'连接失败，显示本机缓存。':'')+'最新收录 '+latest.day+' · '+latest.rows.length+' 款　累计 '+days.length+' 期 / '+all.length+' 款'
- for(let id of ['china','all','latest','stars','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
+ for(let id of ['newCN','newUS','china','all','latest','stars','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
  if(cnActive()){
  $('heading').textContent='中国市场'
  $('status').textContent='中国选款参考 · '+list.length+' 款（含本机收录）'+(offline?' · 日报连接中或使用缓存':'')
  }
+ if(mode==='newCN'||mode==='newUS')$('heading').textContent=$(mode).textContent
  $('dates').value=mode.startsWith('20')?mode:''
  list=list.filter(r=>(!$('type').value||$('type').value===r.product)&&(!$('kind').value||$('kind').value===r.kind)&&[r.product,r.kind,r.brand,r.code,r.link,r.date].join(' ').toLowerCase().includes(q))
  $('count').textContent=list.length+' 款'
@@ -214,7 +218,7 @@ async function sync(){
 function switchTo(v){mode=v||'latest';if(cnActive())$('cnFilter').value='';
  if(cnActive()||location.hash==='#china')history.replaceState(null,'',location.pathname+location.search+(cnActive()?'#china':''))
  $('query').value=$('type').value=$('kind').value='';render()}
-for(let k of ['china','latest','all','stars','samples','mine'])$(k).onclick=()=>switchTo(k)
+for(let k of ['newCN','newUS','china','latest','all','stars','samples','mine'])$(k).onclick=()=>switchTo(k)
 $('dates').onchange=e=>switchTo(e.target.value);$('kind').onchange=$('type').onchange=$('query').oninput=render
 $('cnGo').onclick=()=>{switchTo('china');sync()}
 window.addEventListener('hashchange',()=>{switchTo(location.hash==='#china'?'china':'latest');sync()})

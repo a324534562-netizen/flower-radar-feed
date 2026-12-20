@@ -1,0 +1,37 @@
+name: Daily market selection
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5,10,14,21,23 * * *'
+concurrency: daily-public
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare next Beijing issue and retry missing morning issue
+        run: |
+          if [ "$(date -u +%H)" -ge 16 ]; then export OFFSET=0; fi
+          python3 select_daily.py
+          if ! git diff --quiet feed.json; then
+            git config user.name flower-radar
+            git config user.email flower-radar@users.noreply.github.com
+            git add feed.json
+            git commit -m 'Append verified market batch'
+            git push
+          fi
+      - run: mkdir public && cp index.html feed.json china.json public/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  publish:
+    needs: select
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@v4
