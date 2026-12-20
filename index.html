@@ -58,7 +58,7 @@
 <div class=board>
 <aside><h3>01　市场原图</h3><div id=sourcePanel class=sourceFrame></div><div class=row style="margin:8px 0"><button id=photoOpen>单独查看原图</button><button hidden id=photoSave>保存原图</button></div><p id=evi></p><div id=origin></div><hr>
 <h3>02　自定义花型</h3><small id=method></small><p id=analysisText class=asideNote></p>
-<select hidden id=direction></select>
+<label hidden id="localStyle">主纹样 <select id=direction></select></label>
 <label>构图方式 <select id=layoutMode><option value=single>独版 · 单幅居中</option><option value=repeat>连版 · 循环排列</option></select></label><details id=areaTools hidden><summary style="cursor:pointer;color:#155744;font-weight:bold">调整面料选区</summary><small>拖动四角框住同一块面料，尽量避开背景和阴影。</small><canvas width=480 height=480 id=outline style="width:100%;touch-action:none;display:block"></canvas><button id=applyFrame class=on>按选区更新</button><small id=areaNote></small></details>
 <button onclick="$('srcFile').click()">载入本机原图</button><input type=file id=srcFile hidden accept="image/jpeg,image/png,image/webp"><p id=matchInfo></p><label>纹样疏密　<output id=densityVal></output><input id=density aria-label="纹样疏密" type=range min=2 max=18 style="width:100%"></label><div id=resetMsg role=status style="color:#145646;font-weight:600"></div><button type=button id=refReset>恢复原款设置</button> <button onclick="$('colorFile').click()">另选参考图取色</button><input hidden type=file id=colorFile accept="image/png,image/jpeg,image/webp"><p></p><small>设计配色 · 选色后实时更新</small><div id=inks class=row></div>
 <p><button id=redo class=on>微调排布</button> <button id=undoLayout>上一组</button><small id=feedback role=status></small><canvas id=near width=400 height=128 style="width:100%;margin-top:8px;border-radius:8px"></canvas></p>
@@ -144,7 +144,7 @@ $('cnForm').onsubmit=async e=>{
  let im=await createImageBitmap($('cnPhoto').files[0]),k=Math.min(1,2048/Math.max(im.width,im.height)),c=paper(Math.round(k*im.width),Math.round(k*im.height)),g=c.getContext('2d')
  g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);im.close()
  let date=new Date(Date.now()+28800000).toISOString().slice(0,10)
- let r={cn:true,link,brand,date,code:date+' · 本机',product:$('cnProduct').value,kind:$('cnPattern').value,photo:c.toDataURL('image/jpeg',.85)}
+ let r={cn:true,link,brand,date,code:date+' · 本机',product:$('cnProduct').value,explicit:true,kind:$('cnPattern').value,photo:c.toDataURL('image/jpeg',.85)}
  data.mine.unshift(r);if(!persist()){data.mine.shift();msg.textContent='未保存，请检查浏览器空间。';return}
  $('cnFilter').value='';e.target.reset();refreshFilters();msg.textContent='已在本机收录 · '+brand;switchTo('china');choose(r)
  }catch{msg.textContent='无法处理，请检查图片格式。'}finally{btn.disabled=false}
@@ -347,6 +347,85 @@ function setLayout(single){
  $('scaleN').value=single?100:135
 }
 $('layoutMode').onchange=()=>{model.forced=true;setLayout(isSingle());offset=variant=0;rebuild()}
+function domesticPhoto(r){return r.cn&&r.photo.startsWith('data:image/')}
+function studyPrint(c){
+ const n=320,t=paper(n),g=t.getContext('2d')
+ g.imageSmoothingQuality='high';g.drawImage(c,0,0,n,n)
+ const px=g.getImageData(0,0,n,n).data
+ let xx=0,xy=0,yy=0,green=0,light=0,other=0,edges=0,ink=0
+ for(let y=32;y<288;y++)for(let x=32;x<288;x++){
+ const i=4*(y*n+x),r=px[i],v=px[i+1],b=px[i+2]
+ const dx=v-px[i-8],dy=v-px[i-n*8];xx+=dx*dx;yy+=dy*dy;xy+=dx*dy
+ if(v>r+2&&v>b+5&&v<205)green++
+ else if(Math.max(r,v,b)-Math.min(r,v,b)>45)other++
+ if(v>185)light++
+ if(v<160)ink++
+ if(Math.abs(v-px[i-8])>32||Math.abs(v-px[i-8*n])>32)edges++
+ }
+ const fern=green>1800&&green>other*1.6&&light>13000&&ink>2600&&edges>5400
+ return {fern,n,px,angle:Math.atan2(2*xy,xx-yy)*.5,coverage:ink/65536}
+}
+// Build reusable closed outlines from the selected fabric, without transferring photo shading.
+function contours(){
+ const {px,n}=model.study
+ const rgb=model.p.map(x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)))
+ let mask=new Uint8Array(n*n)
+ for(let i=0;i<mask.length;i++){
+ let best=Infinity
+ for(let k=0;k<4;k++){
+ const dist=rgb[k].reduce((s,v,j)=>s+(v-px[i*4+j])**2,0)
+ if(dist<best){best=dist;mask[i]=k}
+ }}
+ const clean=mask.slice()
+ for(let i=n+1;i<n*n-n-1;i++){
+ let votes=[0,0,0,0]
+ for(let j=-1;j<=1;j++)for(let h=-1;h<=1;h++)votes[mask[i+j*n+h]]++
+ clean[i]=votes.indexOf(Math.max(...votes))
+ }
+ return [1,2,3].map(k=>{
+ const next=new Map(),w=n+1,path=new Path2D()
+ function edge(a,b){if(!next.has(a))next.set(a,[]);next.get(a).push(b)}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+ const i=y*n+x,a=y*w+x
+ if(clean[i]!==k)continue
+ if(clean[i-n]!==k)edge(a,a+1)
+ if(x===n-1||clean[i+1]!==k)edge(a+1,a+w+1)
+ if(clean[i+n]!==k)edge(a+w+1,a+w)
+ if(!x||clean[i-1]!==k)edge(a+w,a)
+ }
+ for(const start of next.keys())while(next.has(start)){
+ let a=start,q=[]
+ do{q.push([a%w,Math.floor(a/w)]);let list=next.get(a);if(!list)break;next.delete(a);let b=list.pop();if(list.length)next.set(a,list);a=b}while(a!==start)
+ if(q.length<10)continue
+ let last=q[q.length-1];path.moveTo((last[0]+q[0][0])/2,(last[1]+q[0][1])/2)
+ for(let j=0;j<q.length;j++){let u=q[j],v=q[(j+1)%q.length];path.quadraticCurveTo(...u,(u[0]+v[0])/2,(u[1]+v[1])/2)}
+ path.closePath()
+ }
+ return path
+ })
+}
+function flatPrint(g,c,v){
+ const paths=model.paths||(model.paths=contours()),n=model.study.n
+ g.fillStyle=colors[0];g.fillRect(0,0,720,720)
+ const count=isSingle()?1:Math.max(1,Math.round(+$('density').value/2)),s=720/count
+ for(let y=0;y<count;y++)for(let x=0;x<count;x++){
+ g.save();g.translate(x*s,y*s);g.scale(s/n,s/n)
+ if(!isSingle()&&((x+v+offset)%2===1)){g.translate(n,0);g.scale(-1,1)}
+ if(!isSingle()&&y%2){g.translate(0,n);g.scale(1,-1)}
+ if(v===1&&isSingle()){g.translate(8,8);g.scale(.95,.95)}
+ for(let i=0;i<3;i++){g.fillStyle=g.strokeStyle=colors[i+1];g.fill(paths[i],'evenodd');g.lineWidth=[.3,.65,1.2][v];g.stroke(paths[i])}
+ g.restore()
+ }
+ return c
+}
+
+function choosePrint(k){
+ model.kind=model.label=k;model.count=k==='按图提取'?2:3
+ model.p=k==='蕨叶细枝'?['#f4f1e6','#485e32','#82906c','#a1b3a9']:model.palette.slice()
+ colors=model.p.slice();setChoices(active,k);updateModel()
+ $('pickName').textContent=k+' · '+active.product+'　'+active.code
+ $('analysisText').textContent=designNote()
+}
 function computeFace(saved){
  const q=model.used,im=model.src,W=im.width,H=im.height
  const size=(j,k)=>Math.hypot((q[j]-q[k])*W/120,(q[j+1]-q[k+1])*H/120)
@@ -375,6 +454,14 @@ function computeFace(saved){
  }
  const palette=extract(c)
  if(palette?.length===4){model.p=palette;colors=saved?.colors?.slice()||palette.slice()}
+ if(domesticPhoto(active)){
+ model.study=studyPrint(c);model.paths=null;model.palette=model.p.slice()
+ const auto=!active.explicit&&active.kind==='花卉'||active.kind==='按图分析'
+ const k=saved?.kind||model.override||(auto?(model.study.fern?'蕨叶细枝':'按图提取'):active.kind)
+ model.detected=k;choosePrint(k);if(saved){variant=saved.v||0;offset=saved.off||0}
+ if(saved){colors=saved.colors.slice();$('density').value=saved.density||model.count;$('densityVal').textContent=$('density').value}
+ if(k==='蕨叶细枝'&&!saved&&!model.forced){model.single=false;setLayout(false)}
+ }
  if(!saved){variant=0;offset=0}
  // Unsharp mask at the scale of the source pixels, without posterization.
  const blur=paper(n),bg=blur.getContext('2d')
@@ -402,6 +489,7 @@ function surface(choice,N=720){
  if(model.draw){
  const c=paper(N),g=c.getContext('2d')
  g.scale(N/720,N/720)
+ if(model.kind==='按图提取'&&model.study)return flatPrint(g,c,choice)
  let state=Array.from(active.link).reduce((s,k)=>(s*31+k.charCodeAt(0))>>>0,5)+offset*739
  const rng=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
  return textile(0,model.kind,rng,c,g,[1,.92,1.08][choice],choice)
@@ -491,6 +579,7 @@ function updateModel(){
  $('density').oninput=()=>{$('densityVal').textContent=$('density').value}
  $('density').onchange=()=>{legacy=false;rebuild()}
  $('refReset').onclick=()=>{
+ if(model.study&&model.detected){model.override=null;choosePrint(model.detected)}
  const changed=isSingle()!==!!model.single||variant||offset||+$('density').value!==model.count||+$('scaleN').value!==(isSingle()?100:135)||custom||colors.some((x,i)=>x!==model.p[i])
  legacy=false;variant=offset=0;colors=model.p.slice();$('scaleN').value=135
  setChoices(active,model.kind);updateModel()
@@ -597,6 +686,7 @@ function choose(item){
 
 }
 $('confirmSample').onclick=()=>{
+ if(model.study){let row=data.mine.find(r=>r.link===active.link);if(row){row.kind=model.kind;row.explicit=true;refreshFilters()}}
  data.samples[active.link]={redrawn:model.draw,brown:model.brown,layout:$('layoutMode').value,frame:model.used,localFace:model.localFace,density:legacy?null:+$('density').value,v:variant,kind:$('direction').value,off:offset,colors:[...colors],shape:$('shape').selectedIndex,scale:$('scaleN').value,tile:custom?custom.toDataURL('image/png'):null}
  if(persist()){$('done').textContent='已保存，请到「待打样」继续编辑';$('mark').hidden=false;render()}
 }
@@ -623,7 +713,8 @@ const stylesFor={'10636915':['方格','细条纹','多色条纹'],
  'clemens-noir':['热带叶','花卉','枝叶'],
  'risa-lemonade':['花卉','波点','枝叶']}
 function setChoices(r,first){
- $('direction').replaceChildren(new Option(first,first))
+ const local=domesticPhoto(r);$('localStyle').hidden=!local
+ $('direction').replaceChildren(...[...new Set(local?[first,'按图提取','蕨叶细枝',...Object.keys(byKind)]:[first])].map(k=>new Option(k,k)))
 }
 function extraTile(g,kind,v,base,ink,leaf,accent){
  let count=[4,6,3,5][v]+(offset%3),s=720/count
@@ -656,10 +747,12 @@ function extraTile(g,kind,v,base,ink,leaf,accent){
 Object.assign(byKind,{'锦缎':['镜轴花冠','繁密卷叶','大幅徽章','双列宫花'],'藤蔓':['弯枝相连','簇生双花','卷叶大花','细藤斜展'],'团花':['环形团簇','细珠小轮','大幅放射','重瓣圆花'],'彩织':['彩绘纬线','细密碎织','宽幅断笔','错层色斑'],'连环格':['四瓣连环','细线花窗','大环套叠','双线圆格']})
 const artNames={'花卉':['主花与侧枝','密铺花径','大花叠瓣','斜向枝簇'],'枝叶':['连枝花丛','交错藤叶','大片叶丛','散枝小苞'],'热带叶':['长叶交错','羽叶密林','大叶叠影','斜展棕枝'],'佩斯利':['卷尾嵌花','细密珠边','宽幅腰果','枝花穿插'],'方格':['双向交织','细格错织','宽幅叠格','细线包边'],'波点':['椭圆散点','细密点阵','大点交错','大小圆点'],'细条纹':['自然单线','双线间隔','疏密变化','纱线断纹'],'多色条纹':['原调色带','细条穿插','宽幅织带','双线边饰'],'人字纹':['细密斜织','窄幅双脊','宽带折线','断纹细织']}
 function designNote(){
+ if(model.kind==='蕨叶细枝')return '蕨叶细枝 · 羽状复叶、灰绿长叶与细枝。可在主纹样中改选按图提取。'
+ if(model.kind==='按图提取')return '按选区提取四色轮廓，可能含阴影。若混入包边，请调整面料选区。仅供参考，商用前请确认授权。'
  const desc={'青绿连纹':'粉色小花 · 橄榄绿双叶 · 米白底','金底彩色轮花':'金底轮花 · 红绿长瓣 · 对称花心','酒红庭院花':'酒红底 · 蓝红花簇 · 绿叶小花','绿底橘花':'绿底长叶 · 橘白菊花 · 交错枝条'}
  return (desc[model.label]||model.label)+'。仅绘制印花元素，效果图另行模拟。'
 }
-function variantName(i){if(model.draw)return (isSingle()?['单幅居中','加宽留边','轻转构图']:['原款节奏','细致变奏','舒展变奏'])[i];if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
+function variantName(i){if(model.kind==='按图提取')return ['选区轮廓',isSingle()?'轮廓留边':'镜向排列','轮廓加粗'][i];if(model.draw)return (isSingle()?['单幅居中','加宽留边','轻转构图']:['原款节奏','细致变奏','舒展变奏'])[i];if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
 function textile(v,kind,rnd,c,g,ratio,choice=0){
  const [bg,a,b,d]=colors,key=active.series||'',tau=Math.PI*2
  const greg=key==='gregoire-prima',night=key==='clemens-noir',mono=key==='sophia',ink=key==='pom-pom',shrub=kind==='枝叶'
@@ -743,6 +836,48 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  if(model.draw){ // Path artwork is rendered directly at the requested pixel size.
  const name=model.label,V=choice,solo=isSingle(),D=+$('density').value
  g.lineJoin='round';g.lineCap='round'
+ if(kind==='蕨叶细枝'){
+ const shadow=shade(a,-.29),stem=mix(a,b,.36)
+ function fern(){
+ path('M0 0 Q-26 -205 26 -448',null,shadow,2.6)
+ for(let i=0;i<21;i++){
+ let t=(i+1)/22,x=-52*t+78*t*t,y=-410*t-38*t*t
+ for(let sign of [-1,1]){
+ let len=(.43+.67*Math.sin(Math.PI*(t+.06)))*(1-.35*t)*(.92+.14*Math.sin(i))
+ at(x,y+sign*3,sign*(1.46-.65*t)+.18*t,len,()=>{
+ path('M0 0 Q7 -64 0 -140',null,shadow,1.8)
+ for(let j=0;j<17;j++)for(let h of [-1,1]){
+ let u=j/17
+ at(14*u*(1-u),-6-7.6*j+h,h*(1.19-u*.58),(.65+.28*Math.sin(u*4))*(1-u*.58),()=>{
+ path('M0 0 Q-7 -5 -3 -14 L-4 -16 Q-2 -22 1 -23 Q6 -17 4 -11 L5 -10 Q6 -3 0 0',mix(a,b,.08+(.5+.5*Math.sin(j+i))*.42),shadow,.55)
+ path('M0 0 L0 -19',null,shade(b,.43),.72)
+ })
+ }
+ })
+ }}
+ }
+ function spray(){
+ path('M0 0 Q-6 -147 24 -259',null,shadow,1.7)
+ for(let j=0;j<8;j++)at(j*j*.35,-j*30-18,(j%2?-1:1)*(.98-j*.085),1.55-j*.07,()=>blade(j%2?d:b,.68,12))
+ }
+ function lace(){
+ path('M0 0 Q18 -120 -8 -246',null,stem,1.5)
+ for(let j=0;j<14;j++)at(6*Math.sin(j/4),-14-j*16,(j%2?-1:1)*.91,.94-j*.035,()=>{
+ path('M0 0 Q8 -46 0 -102',null,stem,1.6)
+ for(let k=0;k<8;k++)at(3,-k*12,(k%2?-1:1)*.85,.44,()=>blade(mix(bg,b,.5),.6,3))
+ })
+ }
+
+
+ const size=ratio*Math.sqrt(3/D)*(.94+Math.min(.22,model.study.coverage*.48)),shift=model.study.angle*.31+V*.055
+ for(const [x,y,r,z,fn] of [[152,298,-.67,.85,lace],[635,349,.54,.91,lace],[345,630,.5,.83,lace],[266,193,1.14,1.18,spray],[576,700,-.4,1.18,spray],[69,545,.85,.75,spray],[279,545,-.39,1.09,fern],[401,361,.91,.91,fern],[128,698,1.51,.77,fern],[40,157,1.33,.77,spray],[485,473,1.28,.72,lace],[715,608,-.52,.91,spray]]){
+ const seedAngle=r+shift+(rnd()-.5)*.18
+ for(let dx of (solo?[0]:[-720,0,720]))for(let dy of (solo?[0]:[-720,0,720])){
+ if(Math.min(x+dx,y+dy)<-630||Math.max(x+dx,y+dy)>1350)continue
+ at(x+dx,y+dy,seedAngle,z*size,fn)
+ }}
+ return c
+ }
  const ivory='#fff1ca',coal='#42252d'
  function ellipse(x,y,w,h,tilt,fill,line,width=1){
  g.beginPath();g.ellipse(x,y,w,h,tilt,0,tau)
@@ -1258,7 +1393,7 @@ function inks(){
  colors.forEach((x,i)=>{let input=document.createElement('input');input.type='color';input.value=x;let l=document.createElement('label');l.style='margin:2px;text-align:center';let tag=document.createElement('small');tag.textContent=['底色','主色','辅色','点缀'][i];input.oninput=input.onchange=()=>{if(colors[i]===input.value)return;colors[i]=input.value;rebuild()};l.append(input,tag);$('inks').append(l)})
 }
 $('redo').onclick=()=>{offset++;rebuild()}
-$('undoLayout').onclick=()=>{if(offset){offset--;rebuild()}}; $('direction').onchange=()=>{legacy=false;offset=0;let k=$('direction').value,lines=/条纹|方格|人字纹|波点|连环格|彩织/.test(k);$('density').max=lines?20:6;$('density').value=k===model.kind?model.count:lines?8:3;$('densityVal').textContent=$('density').value;rebuild()}
+$('undoLayout').onclick=()=>{if(offset){offset--;rebuild()}}; $('direction').onchange=()=>{if(domesticPhoto(active)&&model.study){model.override=$('direction').value;variant=offset=0;choosePrint(model.override);if(model.override==='蕨叶细枝'&&!model.forced)setLayout(false);inks();rebuild();return}legacy=false;offset=0;let k=$('direction').value,lines=/条纹|方格|人字纹|波点|连环格|彩织/.test(k);$('density').max=lines?20:6;$('density').value=k===model.kind?model.count:lines?8:3;$('densityVal').textContent=$('density').value;rebuild()}
 for(let event of ['input','change','click'])$('pick').addEventListener(event,()=>{$('resetMsg').textContent=''},true)
 $('scaleN').oninput=$('shape').onchange=()=>simulate(custom||drafts[variant])
 $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('notes').value);alert('已复制')}catch{$('notes').select();alert('请按 Ctrl+C 复制')}}
@@ -1280,7 +1415,7 @@ $('sheet').onclick=()=>{
 }
 
 $('cnProduct').replaceChildren(...['椅垫','坐垫','沙发垫','户外椅垫','抱枕套','窗帘','桌布','床品'].map(v=>new Option(v,v)))
- $('cnPattern').replaceChildren(...['花卉',...Object.keys(byKind).filter(v=>v!=='花卉')].map(v=>new Option(v,v)))
+ $('cnPattern').replaceChildren(...['按图分析','蕨叶细枝',...Object.keys(byKind)].map(v=>new Option(v,v)))
  try{applyCN(JSON.parse(localStorage.getItem("radarChinaV1")))}catch{}
  cnSummary();cnSearch();refreshFilters();try{offline=true;install(JSON.parse(localStorage.getItem('radarStaffFeed')))}catch{}
  if(cnActive())render()
