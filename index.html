@@ -43,7 +43,7 @@
 <aside><h3>01　市场原图</h3><div id=sourcePanel class=sourceFrame></div><div class=row style="margin:8px 0"><button id=photoOpen>单独查看原图</button><button hidden id=photoSave>保存原图</button></div><p id=evi></p><div id=origin></div><hr>
 <h3>02　自定义花型</h3><small id=method></small><p id=analysisText class=asideNote></p>
 <label>本款设计方向 <select id=direction><option>细条纹</option><option>多色条纹</option><option>花卉</option><option>枝叶</option><option>方格</option><option>波点</option><option>猫咪</option></select></label>
-<small>设计配色 · 选色后实时更新</small><div id=inks class=row></div>
+<p id=matchInfo></p><label>纹样疏密　<output id=densityVal></output><input id=density aria-label="纹样疏密" type=range min=2 max=18 style="width:100%"></label><button id=refReset>按原款重设</button> <button onclick="$('colorFile').click()">另选参考图取色</button><input hidden type=file id=colorFile accept="image/png,image/jpeg,image/webp"><p></p><small>设计配色 · 选色后实时更新</small><div id=inks class=row></div>
 <p><button id=redo class=on>重新排布四款</button> <button id=undoLayout>上一组</button><small id=feedback role=status></small><canvas id=near width=400 height=128 style="width:100%;margin-top:8px;border-radius:8px"></canvas></p>
 </aside>
 <section><div hidden id=zoomBox><button id=hideZoom>返回四款</button><div class=pair id=compare></div></div><h3>03　设计平稿 · 点选后可放大看细节</h3><div id=options></div>
@@ -137,10 +137,66 @@ $('uploadFile').onchange=async e=>{
  }catch(err){alert('请使用 JPG、PNG 或 WebP 图片。')}
 }
 function setCustom(uri){let r=active,im=new Image;im.onload=()=>{if(active!==r)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'};im.src=uri}
+const refMap={"outdoor-indoor-alatriste-ivory-multicolored-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [3, "#eeeedd", "#cc4433", "#557733", "#ee9922", "庭院花枝"], "outdoor-indoor-gilford-baltic-blue-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [5, "#bbdddd", "#338877", "#6688bb", "#eedd88", "湖蓝小卷"], "outdoor-indoor-gregoire-prima-blue-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#ffffee", "#cc2244", "#339988", "#ee9933", "多彩繁花"], "outdoor-indoor-herringbone-ink-blue-blue-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [15, "#334455", "#aabbdd", "#667788", "#8899aa", "蓝灰细织"], "outdoor-indoor-clemens-noir-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#222211", "#ffdd55", "#447766", "#ee5522", "暗底蕉花"], "risa-lemonade-wicker-seat-cushion-set-of-2": [4, "#ffee99", "#ff6666", "#aa9944", "#ffddbb", "浅黄小花"], "primro-orange-wicker-seat-cushion-set-of-2": [2, "#ffcc99", "#ee4433", "#996633", "#ff8877", "暖橙大花"], "pretty-paisley-navy-wicker-seat-cushion-set-of-2": [4, "#113355", "#66aabb", "#339977", "#aaccee", "靛蓝卷草"], "outdoor-indoor-coventry-cafe-brown-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#553322", "#eeccbb", "#778833", "#aa6644", "棕底阔叶"], "outdoor-indoor-essence-onyx-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [4, "#ffffee", "#221111", "#333333", "#887766", "黑白藤饰"], "outdoor-indoor-cabana-stripe-black-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#eeeeff", "#111122", "#333344", "#ccccdd", "黑白宽条"], "acela-adobe-reversible-chair-pad-set-of-2": [8, "#884433", "#ccbbbb", "#667744", "#ee9955", "暖棕细带"], "zoe-citrus-wicker-seat-cushion-set-of-2": [5, "#ffeecc", "#dd4433", "#559977", "#eeaa44", "珊瑚卷藤"], "outdoor-indoor-crosby-ebony-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#332233", "#ddccbb", "#777788", "#bb8855", "炭灰轮花"], "pom-pom-play-peachtini-wicker-seat-cushion-set-of-2": [3, "#ddddcc", "#333322", "#558866", "#ee7744", "灰底曲枝"], "outdoor-indoor-anderson-matte-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [4, "#ffffff", "#222222", "#665566", "#999999", "黑白大格"], "soleil-blue-green-wicker-seat-cushion-set-of-2": [3, "#eeffff", "#227799", "#77bb44", "#1166aa", "蓝绿棕榈"], "outdoor-indoor-addie-terra-cotta-orange-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [3, "#ee6644", "#ffffee", "#ffdd99", "#ff9977", "陶橙白卷"], "tropique-green-wicker-seat-cushion-set-of-2": [2, "#222211", "#779944", "#336633", "#ccdd55", "深底大叶"], "outdoor-indoor-delancey-lagoon-blue-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [2, "#bbdddd", "#336699", "#889944", "#66aabb", "湖蓝大团"], "outdoor-indoor-colsen-sonoma-tan-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#ccbbaa", "#bb5544", "#447777", "#ee9944", "沙色花束"], "outdoor-indoor-annie-chocolate-multicolored-wicker-loveseat-cushion-44-in-l-x-19-in-w-x-5-in-d": [4, "#443322", "#ee5533", "#889966", "#eebb55", "褐底小菊"], "outdoor-indoor-abstract-reflections-multi-blue-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [5, "#1177aa", "#ee3366", "#11aa99", "#ffcc33", "湖蓝彩织"], "sophia-graphite-squared-corners-chair-cushion": [2, "#eeeeee", "#222233", "#666666", "#999999", "墨色放射菊"], "outdoor-indoor-hockley-banana-yellow-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [7, "#ffcc55", "#ffffff", "#ffeeaa", "#ffbb55", "白线连格"], "telfair-peacock-rounded-corners-chair-cushion": [4, "#224466", "#ff8866", "#558899", "#eeccbb", "蓝底花枝", "花卉"], "malinda-chair-pad-stripe-gray-20513301": [12, "#f5f1e7", "#535452", "#92918a", "#d2cec1", "米白等距细条", "细条纹"], "vildpersilja-cushion-cover-black-green-multicolor-floral-pattern-60582335": [4, "#223322", "#dd5555", "#668844", "#eebb55", "深底野花", "枝叶"], "aengsfraeken-chair-pad-yellow-white-indoor-outdoor-00644807": [9, "#fbd336", "#fffbea", "#fffdf3", "#fffefa", "明黄白点", "波点"], "tjassie-chair-pad-blue-white-check-pattern-10636915": [11, "#ffffff", "#445566", "#8899aa", "#ccdddd", "蓝白小格", "方格"], "vildpersilja-cushion-cover-white-multicolor-floral-pattern-70582330": [3, "#eeeedd", "#bb3333", "#447755", "#dd9977", "果实与枝叶", "枝叶"], "arenbok-cushion-cover-green-multicolor-floral-pattern-10629750": [3, "#334433", "#ffddcc", "#778855", "#eebb44", "暗底白花", "花卉"], "hallonbuske-cushion-cover-unbleached-floral-pattern-70625283": [4, "#eeddcc", "#999977", "#887766", "#ddbb99", "原麻小枝", "枝叶"], "outdoor-indoor-dailey-pewter-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [4, "#eeeedd", "#554455", "#999999", "#aa9977", "灰色卷尾"], "cottage-mineral-reversible-chair-pad-set-of-2": [5, "#eeeedd", "#88aabb", "#bbbbaa", "#ffffff", "宽幅山形"], "new-damask-marine-squared-corners-chair-cushion": [5, "#112244", "#eeeeee", "#9999bb", "#7788aa", "藏青小纹"], "outdoor-indoor-basalto-navy-blue-wicker-loveseat-cushion-44-in-l-x-19-in-w-x-5-in-d": [3, "#112233", "#ffeeee", "#99aaaa", "#eeccbb", "深蓝浅藤"], "outdoor-indoor-carmody-navy-blue-bench-cushion-18-in-l-x-45-in-w-x-3-in-d": [4, "#112244", "#ffffff", "#bbbbcc", "#8899aa", "靛蓝连格"], "outdoor-indoor-daytrip-pacific-blue-chaise-lounge-cushion-72-5-in-l-x-21-in-w-x-3-in-d": [3, "#114466", "#77bb88", "#117777", "#ffeeee", "深海绿叶"], "omnia-lagoon-wicker-seat-cushion-set-of-2": [3, "#339999", "#ffee77", "#aacc66", "#eeeedd", "青黄团花"], "outdoor-indoor-gilford-festival-blue-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": [5, "#eeccaa", "#cc3355", "#2288aa", "#ee9955", "彩色腰果"], "make-it-rain-zinnia-squared-corners-chair-cushion": [7, "#ffccaa", "#dd3355", "#228899", "#eedd44", "多色点织"], "polka-dot-black-wicker-loveseat-cushion": [9, "#111111", "#ffffff", "#ffffff", "#ffffff", "黑底白点"], "outdoor-indoor-sunflowers-sunburst-yellow-bench-cushion-18-in-l-x-45-in-w-x-3-in-d": [3, "#ffeecc", "#ee5533", "#558844", "#ffbb33", "暖黄向日葵"], "outdoor-indoor-islamorada-blue-green-blue-green-off-white-chaise-lounge-cushion-80x23x3-80-in-l-x-23-in-w-x-3-in-d": [3, "#eeeeff", "#117799", "#559944", "#55aacc", "蓝绿大叶"], "outdoor-indoor-lush-leaf-jungle-wicker-seat-cushion-set-of-2": [2, "#224422", "#99bb66", "#446622", "#668833", "叠层绿叶"], "indoor-emory-leaf-green-off-white-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": [4, "#aadd66", "#ffffff", "#eeeedd", "#ddff99", "果绿白格"], "lensing-jungle-squared-corners-chair-cushion": [3, "#ffffee", "#ee5522", "#447755", "#ff9944", "橙花绿枝"], "pretty-witty-reef-wicker-loveseat-cushion": [5, "#aacccc", "#cc7766", "#668877", "#ee9999", "灰蓝碎花"], "topanga-stripe-lagoon-bench-cushion": [6, "#115588", "#88ccaa", "#224433", "#eeffff", "湖绿织带"], "tamara-paisley-quartz-chaise-lounge-cushion": [5, "#aaaa99", "#334433", "#998866", "#eeeedd", "石灰卷尾"], "zoe-mallard-wicker-seat-cushion-set-of-2": [5, "#ccdddd", "#225577", "#7788bb", "#eedd88", "蓝绿藤纹"], "swaying-palms-capri-reversible-chair-pad-set-of-2": [2, "#114433", "#eeccbb", "#229977", "#779999", "粉绿羽叶"], "outdoor-indoor-herringbone-slate-grey-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": [18, "#cccccc", "#555555", "#888888", "#999999", "灰细织"], "outdoor-indoor-spring-bling-blue-blue-wicker-loveseat-cushion-44-in-l-x-19-in-w-x-5-in-d": [3, "#113355", "#55bbdd", "#117788", "#ddcc33", "蓝底大花"], "monserrat-red-bench-cushion": [5, "#992233", "#dd8822", "#442222", "#ccbbcc", "酒红宽窄条"], "outdoor-indoor-resort-stripe-blue-blue-chaise-lounge-cushion-72-5-in-l-x-21-in-w-x-3-in-d": [7, "#294479", "#a8bcd4", "#6789ab", "#3e5885", "靛蓝针线"], "bymott-curtains-1-pair-white-beige-stripe-with-heading-tape-40509968": [14, "#ffffee", "#ccbbaa", "#ddccbb", "#eeeedd", "米白窗纱"], "solfibbla-duvet-cover-and-pillowcase-s-white-green-stripe-00611294": [14, "#f9f4eb", "#c7bbb0", "#e5dcd1", "#d1c8be", "米灰细线"], "snoeruta-curtains-1-pair-light-grey-beige-white-floral-pattern-with-heading-tape-20598135": [5, "#eeeeee", "#999999", "#bbbbaa", "#cccccc", "浅灰散花"], "solfibbla-duvet-cover-and-pillowcase-s-white-beige-stripe-10610963": [12, "#ffffff", "#bbbbbb", "#eeeeee", "#dddddd", "白底灰线"], "outdoor-indoor-magnolia-black-black-white-green-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [2, "#112222", "#ffffff", "#337744", "#bbbbcc", "黑底白木兰"], "wailea-coast-verte-reversible-chair-pad-set-of-2": [3, "#eeeeee", "#117744", "#558866", "#334455", "白底绿叶"], "outdoor-indoor-lemon-tree-yellow-yellow-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [3, "#ffffee", "#ffdd33", "#558877", "#4499aa", "柠檬枝叶"], "amagansett-summer-reversible-chair-pad-set-of-2": [5, "#eeeeee", "#8899bb", "#ff9977", "#ffcc88", "柔彩宽带"], "westport-garden-squared-corners-chair-cushion": [4, "#992233", "#448866", "#ee9933", "#7799bb", "红底彩条"], "kirkland-black-wicker-loveseat-cushion": [6, "#111122", "#ffffff", "#bbbbcc", "#888888", "黑白细格"], "outdoor-indoor-sea-island-blue-blue-outdoor-tufted-bench-swing-cushion-56-in-l-x-18-in-w-x-5-in-d": [4, "#114477", "#229988", "#114433", "#88bb44", "海蓝绿条"], "outdoor-indoor-amalia-paisley-blue-amalia-paisley-blue-blue-green-yellow-chaise-lounge-cushion-80x23x3-80-in-l-x-23-in-w-x-3-in-d": [4, "#3399bb", "#eeffaa", "#77bb88", "#227799", "蓝绿腰果"], "montifleuri-red-wicker-seat-cushion-set-of-2": [4, "#992233", "#ffccaa", "#778833", "#ee8855", "酒红小花"], "outdoor-indoor-botanical-glow-tiger-lily-blue-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": [4, "#ffeecc", "#ee6622", "#449977", "#ee9944", "百合花枝"], "wickenburg-indigo-rounded-corners-chair-cushion": [7, "#223344", "#ccdddd", "#778899", "#445566", "海军蓝细条"], "outdoor-indoor-tortola-midnight-blue-tortola-midnight-blue-blue-green-tan-wicker-loveseat-cushion-19-in-l-x-44-in-w-x-5-in-d": [3, "#113344", "#99bbbb", "#228888", "#447799", "海蓝羽叶"], "outdoor-indoor-copeland-fiesta-blue-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [4, "#2288aa", "#dd3344", "#559977", "#ffdd33", "彩色碎花"], "outdoor-indoor-alauda-frost-grey-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": [14, "#eeeeee", "#555555", "#aaaaaa", "#bbbbbb", "灰白细格"], "outdoor-indoor-aruba-stripe-turquoise-green-blue-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": [4, "#227788", "#88bb44", "#115544", "#ddccaa", "绿蓝宽条"], "solfibbla-duvet-cover-and-pillowcase-s-gray-white-stripe-40610933": [12, "#ffffee", "#ccccbb", "#eeeedd", "#ddddcc", "米色细织"], "slanhoestmal-duvet-cover-and-pillowcase-s-orange-white-stripe-10645095": [6, "#ffffff", "#ee5522", "#ff9944", "#ffddbb", "橙白宽条", "多色条纹"], "slanhoestmal-duvet-cover-and-pillowcase-s-light-blue-dark-green-stripe-90632923": [6, "#ffffff", "#115544", "#559977", "#ccddcc", "墨绿宽条", "多色条纹"], "mattoxbaer-duvet-cover-and-pillowcase-s-pale-blue-floral-pattern-00632220": [6, "#ffffee", "#778899", "#779988", "#aaaacc", "淡蓝小花"], "maevinn-ma-wei-ning-dian-tao-mao-mi-tu-an-cheng-se-20574950": [2, "#ee8833", "#221122", "#ffffee", "#443333", "黑白猫形"], "vinterfint-yun-fen-te-dian-tao-fang-ge-tu-an-hong-se-50634373": [11, "#dd3322", "#111122", "#771122", "#ee7744", "红黑小格"]}
+let model,legacy=false,epoch=0
+function profile(r){
+ const hit=refMap[r.link.split('/').filter(Boolean).pop()]
+ const dir=hit?.[6]||r.kind
+ let kind=Object.hasOwnProperty.call(byKind,dir)?dir:'花卉'
+ const count=hit?.[0]||(/条纹|方格|人字纹|波点/.test(kind)?9:3)
+ return {kind,count,label:hit?.[5]||kind,p:hit?hit.slice(1,5):['#f3ecdb','#2f565d','#74885d','#b85842'],matched:!!hit}
+}
+function updateModel(){
+ $('matchInfo').textContent=model.matched?'按原款校准 · '+model.label:'按分类建议 · 可导入参考图取色'
+ $('density').max=/条纹|方格|人字纹|波点|连环格|彩织/.test(model.kind)?20:6; $('density').value=model.count
+ $('densityVal').textContent=model.count
+ $('density').oninput=()=>{$('densityVal').textContent=$('density').value}
+ $('density').onchange=()=>{legacy=false;rebuild()}
+ $('refReset').onclick=()=>{legacy=false;variant=offset=0;colors=model.p.slice();setChoices(active,model.kind);updateModel();inks();rebuild()}
+}
+function extract(im){
+ const c=paper(96),g=c.getContext('2d')
+ g.drawImage(im,im.width*.23,im.height*.23,im.width*.54,im.height*.54,0,0,96,96)
+ const px=g.getImageData(0,0,96,96).data, bins=new Map()
+ for(let i=0;i<px.length;i+=4){
+  if(px[i+3]<150)continue
+  const k=(px[i]>>5)*64+(px[i+1]>>5)*8+(px[i+2]>>5),q=bins.get(k)||[0,0,0,0]
+  for(let j=0;j<3;j++)q[j]+=px[i+j];q[3]++;bins.set(k,q)
+ }
+ const pool=Array.from(bins.values(),v=>({n:v[3],rgb:v.slice(0,3).map(x=>Math.round(x/v[3]))})).sort((a,b)=>b.n-a.n)
+ if(!pool.length)return null
+ let out=[pool[0].rgb]
+ while(out.length<4){
+ let top=0,chosen
+ for(let t of pool){
+ let score=Math.sqrt(t.n)*Math.min(...out.map(o=>o.reduce((s,x,i)=>s+(x-t.rgb[i])**2,0)))
+ if(score>top){top=score;chosen=t.rgb}}
+ if(!chosen)break;out.push(chosen)
+ }
+ return out.map(rgb=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join(''))
+}
+async function samplePhoto(src,manual){
+ const r=active,t=epoch
+ try{
+ const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';im.src=src;await im.decode()
+ if(r!==active||(!manual&&epoch!==t))return
+ let p=extract(im);if(!p)throw Error()
+ model.p=colors.map((v,i)=>p[i]||v);colors=model.p.slice();legacy=false;inks();rebuild()
+ $('matchInfo').textContent='已从图片中部取色 · 可点色块校正'
+ }catch{if(active===r)$('matchInfo').textContent='未能取色，可在下方选择本机参考图'}
+}
+$('colorFile').onchange=async e=>{let f=e.target.files[0];if(f){let src=URL.createObjectURL(f);await samplePhoto(src,true);URL.revokeObjectURL(src);e.target.value=''}}
+function repeats(v,line=false){
+ const n=+$('density').value,lim=line?22:6
+ return Math.max(2,Math.min(lim,n+[0,1,-1,0][v]+[0,1,-1,0][offset%4]))
+}
+
 function choose(item){
+ model=profile(item);updateModel()
+
  let old=data.samples[item.link],slug=item.link.split('/').filter(Boolean).pop(),digits=slug.match(/(\d{8})$/)
  let id='res'+(digits?digits[1]:Math.abs([...slug].reduce((a,x)=>(a*31+x.charCodeAt(0))|0,0)).toString(36))
- let k=Object.hasOwnProperty.call(byKind,item.kind)?item.kind:'花卉'
+ let k=model.kind;legacy=!!old&&!old.density;if(old?.density){$('density').value=old.density;$('densityVal').textContent=old.density}
  let r=active={...item,id,series:slug.replace(/^outdoor-indoor-/,'').split('-').slice(0,2).join('-'),name:item.kind+' · '+item.product}
  let ref=make('div','','actual');ref.append(photo(r,true));$('sourcePanel').replaceChildren(ref);$('sourcePanel').onclick=()=>$('photoOpen').click()
  $('pickName').textContent=r.name+'　'+r.code;$('evi').textContent=r.brand+' · '+r.date
@@ -149,16 +205,16 @@ function choose(item){
  $('method').textContent='本地绘制 · 图片和方案仅保存在当前浏览器'
  $('analysisText').textContent=(r.manual?'已导入自己的花型，可直接模拟或点选四款重新设计。':'参考分类：'+item.kind+'。可选择方向、调整建议配色或导入自己的平稿。')
  $('mark').hidden=!old;$('mark').textContent='移出待打样';$('mark').onclick=()=>{delete data.samples[r.link];persist();render();$('pick').close()}
- variant=old?.v||0;offset=old?.off||0;setChoices(r,old?.kind||k)
+ variant=old?.v||0;offset=old?.off||0;setChoices(r,old?.kind||k);$('density').max=/条纹|方格|人字纹|波点|连环格|彩织/.test($('direction').value)?20:6;$('density').value=old?.density||model.count;$('densityVal').textContent=$('density').value
  $('shape').selectedIndex=old?.shape??(item.product.includes('抱枕')?1:id==='res00644807'?2:3)
  $('scaleN').value=old?.scale||135
- let palettes=['f7f0df 235753 b34348 d29e46','e2ebea 263e61 5e8b9a b76f49','f7ead8 92254c 5e7748 e59761','f6f1e5 555d58 80968a d4c8ba']
- colors=old?.colors.slice()||palettes[k.includes('条纹')?3:id.charCodeAt(4)%3].split(' ').map(v=>'#'+v)
- $('pick').showModal();$('pick').scrollTop=0;inks();rebuild()
- if(old?.tile)setCustom(old.tile);else if(!old&&r.manual)setCustom(r.photo)
+ colors=old?.colors.slice()||model.p.slice()
+ if(!item.manual)$('analysisText').textContent=legacy?'已保留旧方案。点「按原款重设」预览新版，保存后替换。':model.label+' · A 保留原款疏密，B 加密，C 放大主纹，D 改变排列。设计为重新绘制，商用前请复核版权。'
+  $('pick').showModal();$('pick').scrollTop=0;inks();rebuild()
+ if(!model.matched&&!old&&!r.manual)samplePhoto(r.photo,false);if(old?.tile)setCustom(old.tile);else if(!old&&r.manual)setCustom(r.photo)
 }
 $('confirmSample').onclick=()=>{
- data.samples[active.link]={v:variant,kind:$('direction').value,off:offset,colors:[...colors],shape:$('shape').selectedIndex,scale:$('scaleN').value,tile:custom?custom.toDataURL('image/png'):null}
+ data.samples[active.link]={density:legacy?null:+$('density').value,v:variant,kind:$('direction').value,off:offset,colors:[...colors],shape:$('shape').selectedIndex,scale:$('scaleN').value,tile:custom?custom.toDataURL('image/png'):null}
  if(persist()){$('done').textContent='已保存，请到「待打样」继续编辑';$('mark').hidden=false;render()}
 }
 
@@ -218,7 +274,7 @@ function extraTile(g,kind,v,base,ink,leaf,accent){
 
 Object.assign(byKind,{'锦缎':['镜轴花冠','繁密卷叶','大幅徽章','双列宫花'],'藤蔓':['弯枝相连','簇生双花','卷叶大花','细藤斜展'],'团花':['环形团簇','细珠小轮','大幅放射','重瓣圆花'],'彩织':['彩绘纬线','细密碎织','宽幅断笔','错层色斑'],'连环格':['四瓣连环','细线花窗','大环套叠','双线圆格']})
 const artNames={'花卉':['主花与侧枝','密铺花径','大花叠瓣','斜向枝簇'],'枝叶':['连枝花丛','交错藤叶','大片叶丛','散枝小苞'],'热带叶':['长叶交错','羽叶密林','大叶叠影','斜展棕枝'],'佩斯利':['卷尾嵌花','细密珠边','宽幅腰果','枝花穿插'],'方格':['双向交织','细格错织','宽幅叠格','细线包边'],'波点':['椭圆散点','细密点阵','大点交错','大小圆点'],'细条纹':['自然单线','双线间隔','疏密变化','纱线断纹'],'多色条纹':['原调色带','细条穿插','宽幅织带','双线边饰'],'人字纹':['细密斜织','窄幅双脊','宽带折线','断纹细织']}
-function variantName(i){let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
+function variantName(i){if(!legacy)return ['原款比例','细密变奏','放大主纹','错位重排'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
 function textile(v,kind,rnd,c,g){
  const [bg,a,b,d]=colors,key=active.series||'',tau=Math.PI*2
  const greg=key==='gregoire-prima',night=key==='clemens-noir',mono=key==='sophia',ink=key==='pom-pom',shrub=kind==='枝叶'
@@ -301,20 +357,25 @@ function textile(v,kind,rnd,c,g){
  g.fillStyle=bg;g.fillRect(0,0,720,720)
  const inc=offset%3,turn=offset%2
  if(['人字纹','细条纹','多色条纹','方格','彩织','连环格','波点'].includes(kind)){
- let num=[8,12,6,10][v]+inc*2,S=720/num
+ let num=legacy?[8,12,6,10][v]+inc*2:repeats(v,true),S=720/num
  if(kind==='细条纹'||kind==='多色条纹'){
- for(let i=0;i<num;i++){let chunks=kind==='细条纹'?[[.5,.035,a],[.55,.01,v%2?b:mix(bg,d,.24)]]:key==='cabana'?[[0,.5,a],[.02,.012,b],[.51,.009,d]]:[[0,.23,a],[.26,.09,d],[.39,.2,b],[.64,.04,a],[.75,.09,d],[.89,.025,b]]
+ for(let i=0;i<num;i++){let chunks=!legacy&&kind==='细条纹'?[[[.46,.054,a],[.52,.009,b]],[[.39,.037,a],[.49,.023,b]],[[.23,.066,a],[.68,.022,d]],[[.12,.026,a],[.19,.012,b],[.64,.05,a]]][v]:!legacy&&/宽条/.test(model.label)?[[.01,.47,a],[.49,.016,v===0?b:d]]:kind==='细条纹'?[[.5,.035,a],[.55,.01,v%2?b:mix(bg,d,.24)]]:key==='cabana'?[[0,.5,a],[.02,.012,b],[.51,.009,d]]:[[0,.23,a],[.26,.09,d],[.39,.2,b],[.64,.04,a],[.75,.09,d],[.89,.025,b]]
  for(let [x,w,col] of chunks){g.fillStyle=col;g.fillRect((i+x)*S,0,S*w,720);if(v===3||v===1){g.fillStyle=shade(col,.22);g.fillRect((i+x+w+.02)*S,0,1.7,720)}}}}
  if(kind==='方格'){
  for(let j=0;j<2;j++){for(let i=0;i<num;i++){g.globalAlpha=.63;g.fillStyle=a;g.fillRect(i*S,0,S*.5,720);g.globalAlpha=.28;g.fillStyle=b;for(let t=0;t<S*.5;t+=3)g.fillRect(i*S+t,0,1,720);if(v===3||key==='VINTERFINT'||v===1){g.globalAlpha=1;g.fillStyle=d;g.fillRect(i*S+S*.7,0,2,720)}}g.translate(720,0);g.rotate(Math.PI/2)}g.globalAlpha=1}
+ if(!legacy&&kind==='人字纹'&&model.label==='宽幅山形'){
+ for(let j=-2;j<num+2;j++)for(let i=0;i<num;i++)for(let [delta,w,col] of [[0,.52,a],[.31,.14,b],[.45,.04,d]]){
+ g.beginPath();g.moveTo(i*S-1,(j+delta)*S);g.lineTo((i+.5)*S,(j+delta-.33)*S);g.lineTo((i+1)*S+1,(j+delta)*S);g.strokeStyle=col;g.lineWidth=S*w;g.stroke()}
+ return cloth()}
  if(kind==='人字纹'){for(let x=0;x<720;x+=S){for(let i=-16;i<720;i+=4)for(let j=0;j<6;j++){
  let dx=x+j*S/6;g.strokeStyle=[a,b,d,a,a][Math.floor(rnd()*5)];g.lineWidth=.8+rnd()*2;g.beginPath();g.moveTo(dx,i+j%2*13);g.lineTo(dx+S/6-1,i+(1-j%2)*13);g.stroke()}}}
  if(kind==='彩织'){for(let i=0;i<2400;i++){let x=rnd()*720,y=rnd()*720,z=rnd()*S;for(let h of [0,-720]){g.fillStyle=[a,b,d,white,bg][i%5];g.globalAlpha=.35+rnd()*.6;g.fillRect(x,y+h,1+rnd()*8,z)}}g.globalAlpha=1}
  if(kind==='连环格'||kind==='波点')for(let i=-1;i<=num;i++)for(let j=-1;j<=num;j++)at((i+.5+(j%2?.5:0))*S,(j+.5)*S,.1,S/100,()=>{
+ if(!legacy&&kind==='波点'){circ(0,0,model.label==='明黄白点'?33:23,a);if(v===1)circ(12,8,7,b);if(v===3)circ(38,35,8,d);return}
  if(kind==='波点'){g.scale(1,.88);circ(0,0,v===3&&i%2?19:34,a);circ(-1,0,v===3&&i%2?17:32,mix(a,b,.16));circ(-6,-6,4,mix(a,d,.35))}
  else{for(let t=0;t<4;t++){g.rotate(tau/4);path('M-33 -34 C-31 -6 -9 -6 -9 -25 Q-15 -44 0 -55 Q15 -44 9 -25 C9 -6 31 -6 33 -34',null,a,6)}circ(0,0,6,b)}})
  return cloth()}
- let count=(greg?[3,4,2,3]:['热带叶','花卉','枝叶'].includes(kind)?[3,4,2,3]:[4,5,3,4])[v]+inc,S=720/count
+ let count=legacy?(greg?[3,4,2,3]:['热带叶','花卉','枝叶'].includes(kind)?[3,4,2,3]:[4,5,3,4])[v]+inc:repeats(v),S=720/count
  let motifs=[]
  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
  let x=(i+.38+(j%2?.48:0)+(rnd()-.5)*.4)*S,y=(j+.45+(rnd()-.5)*.34)*S
@@ -328,6 +389,13 @@ function textile(v,kind,rnd,c,g){
  let state=seed+layer*456
  rnd=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
  at(x+dx,y+dy,kind==='锦缎'?0:rot,z,()=>{
+ if(!legacy&&kind==='枝叶'&&/柠檬|果实/.test(model.label)){
+ if(!layer){at(0,35,.72,.97,()=>branch(b));at(12,27,-1.1,.84,()=>branch(d));return}
+ at(4,10,-.3,1,()=>{path('M0 -47 C7 -40 33 -36 32 1 Q31 38 3 46 Q-1 54 -6 46 C-42 33 -43 -29 -7 -42 Z',brush(24,26,a),shade(a,-.12),1.4)
+ for(let u=0;u<70;u++){let xx=rnd()*48-24,yy=rnd()*60-30;circ(xx,yy,.4+rnd(),shade(a,rnd()*.4-.2))}
+ at(-5,-39,-.95,.86,()=>blade(b,1.8))})
+ at(70,-45,0,.26,()=>flower(white,5));return}
+ if(!legacy&&kind==='枝叶'&&/阔叶|浅藤/.test(model.label)){for(let n=0;n<5;n++)at(0,2,n*tau/5,1.2,()=>blade(n%2?b:a,2.5));return}
  let col=key==='risa-lemonade'?a:[a,b,a,d][k%4]
  if(!layer){
  if(kind==='锦缎'||kind==='藤蔓'){
@@ -340,9 +408,9 @@ function textile(v,kind,rnd,c,g){
  if(kind==='藤蔓'||shrub||kind==='花卉'){
  path('M-138 80 C-10 142 -98 -118 138 -46',null,ink?a:dark,ink?5:2.7)
  for(let j=0;j<(shrub?4:3);j++)at(j===0?-19:20,j===0?8:-8,tau*j/3+.27,.89+rnd()*.46,()=>{
- if(j===2&&greg)branch(b);else branch(shade(green,rnd()*.34-.19))
+ if(!legacy&&/小花|小枝|柠黄/.test(model.label)&&j>0)return;if(j===2&&greg)branch(b);else branch(shade(green,rnd()*.34-.19))
  })
- if(!ink)for(let j=0;j<4;j++)at(8,4,tau*j/4+.74,1.23+rnd()*.6,()=>blade(shade(green,rnd()*.34-.14),1.34))
+ if(!ink&&(legacy||!/小花|小枝|柠黄/.test(model.label)))for(let j=0;j<4;j++)at(8,4,tau*j/4+.74,1.23+rnd()*.6,()=>blade(shade(green,rnd()*.34-.14),1.34))
  }
  return}
  if(kind==='佩斯利'){at(0,0,k%2?.7:-.8,1.36,()=>paisley(col));at(71,-62,0,.29,()=>mandala(d));return}
@@ -350,7 +418,9 @@ function textile(v,kind,rnd,c,g){
  if(kind==='团花'){mandala(col);at(-88,68,0,.42,()=>mandala(b));return}
  if(kind==='热带叶'){
  at(-12,-1,-.68,1.32,()=>palm(night?green:k%2?a:d,key==='tropique'||night))
- if(night)at(34,28,.36,1.32,()=>flower(k%2?a:gold,6,1));return}
+ if(night||(!legacy&&model.label==='暗底蕉花'))at(34,28,.36,1.32,()=>flower(k%2?a:gold,6,1));return}
+ if(!legacy&&/小枝|小花|庭院花枝/.test(model.label)&&kind==='枝叶'){at(7,5,.2,.42,()=>flower(a,6));return}
+ if(!legacy&&kind==='花卉'&&/木兰|大花|向日葵|百合/.test(model.label)){at(0,0,.45,1.52,()=>flower(a,model.label.includes('向日葵')?22:7,1));return}
  if(ink){at(-11,8,.38,.56,()=>flower(d,8));return}
  let size=key==='risa-lemonade'?.62:shrub?.69:mono?1.55:greg?1.14:1.25
  at(-12,4,.23,size,()=>flower(mono?k%2?a:d:greg?[a,b,a,gold][k%4]:col,mono?28:greg?[10,8,14][k%3]:key==='primro'?6:8+k%5,key==='annie'?1:k%3))
@@ -387,7 +457,7 @@ function swatch(v){
  lines();if(kind==='方格'){g.translate(720,0);g.rotate(Math.PI/2);g.globalAlpha=.8;lines()}
  }else{
  function dot(x,y,a,b,t,col,outline=false){g.beginPath();g.ellipse(x,y,a,b,t,0,2*Math.PI);g.strokeStyle=g.fillStyle=col;g.lineWidth=kind==='波点'?6:3;outline?g.stroke():g.fill()}
- let mode=offset%4,count=[5,4,3,4][v]+[0,2,-1,1][mode],step=720/count
+ let mode=offset%4,count=legacy?[5,4,3,4][v]+[0,2,-1,1][mode]:repeats(v),step=720/count
  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
  let x=(i+.18+[.47,0,.32,.5][mode]*(j%2)+rnd()*.12)*step,y=(j+.3+rnd()*.22)*step,ang=(rnd()-.5)*1.5,z=([.75,.61,.88,.72][mode]+rnd()*.28)*step/175
  for(let u of [-720,0,720])for(let w of [-720,0,720]){
@@ -516,7 +586,7 @@ function status51(){
  $('undoLayout').disabled=!offset
  $('near').getContext('2d').drawImage(drafts[variant],0,180,720,230,0,0,400,128)
 }
-function rebuild(){
+function rebuild(){epoch++;
  drafts=[0,1,2,3].map(swatch);$('options').replaceChildren()
  drafts.forEach((c,i)=>{let b=document.createElement('button'),t=paper(480,200);t.getContext('2d').drawImage(c,0,180,720,300,0,0,480,200);b.append(t,'ABCD'[i]+'　'+variantName(i));b.onclick=()=>selectDraft(i);$('options').append(b)})
  selectDraft(variant)
@@ -526,7 +596,7 @@ function inks(){
  colors.forEach((x,i)=>{let input=document.createElement('input');input.type='color';input.value=x;let l=document.createElement('label');l.style='margin:2px;text-align:center';let tag=document.createElement('small');tag.textContent=['底色','主色','辅色','点缀'][i];input.oninput=input.onchange=()=>{if(colors[i]===input.value)return;colors[i]=input.value;rebuild()};l.append(input,tag);$('inks').append(l)})
 }
 $('redo').onclick=()=>{offset++;rebuild()}
-$('undoLayout').onclick=()=>{if(offset){offset--;rebuild()}}; $('direction').onchange=()=>{offset=0;rebuild()}
+$('undoLayout').onclick=()=>{if(offset){offset--;rebuild()}}; $('direction').onchange=()=>{legacy=false;offset=0;let k=$('direction').value,lines=/条纹|方格|人字纹|波点|连环格|彩织/.test(k);$('density').max=lines?20:6;$('density').value=k===model.kind?model.count:lines?8:3;$('densityVal').textContent=$('density').value;rebuild()}
 $('scaleN').oninput=$('shape').onchange=()=>simulate(custom||drafts[variant])
 $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('notes').value);alert('已复制')}catch{$('notes').select();alert('请按 Ctrl+C 复制')}}
 $('proof').onchange=async()=>{let f=$('proof').files[0],r=active;if(!f)return;let im=await createImageBitmap(f);if(active!==r)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'}
