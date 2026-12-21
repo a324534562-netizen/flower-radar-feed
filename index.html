@@ -13,7 +13,7 @@
 <div id=cnBox hidden>
 <section><b>国内平台找款</b><input id=cnTerm aria-label="商品关键词" value="印花椅垫" maxlength=50><select id=cnPreset aria-label="常用搜索"><option>印花椅垫</option><option>海绵坐垫</option><option>户外椅垫</option><option>沙发垫</option><option>抱枕套</option><option>窗帘</option><option>桌布</option></select></section>
 <section id=cnLinks></section>
-<small>在平台新窗口搜索，可能需要登录或验证。天猫、拼多多、1688 可搜款并在本机收录。阿里巴巴国际站展示中国供应商目录样品，未核实国内销量，详情页可能需要验证。</small>
+<small>在平台新窗口搜索，可能需要登录或验证。天猫、拼多多、1688 可搜款并在本机收录。新日报优先搜索天猫和 1688，按实际来源收录。历史国际站款保留。目录配图仅供参考，商品详情可能需要登录。</small>
 <hr style="border:0;border-top:1px solid #ccdacb">
 <details><summary>＋ 收录国内商品并开款</summary>
 <form id=cnForm><section><input type=url required placeholder="粘贴商品详情链接" id=cnURL aria-label="商品详情链接"><select id=cnProduct aria-label="商品类别"></select><select id=cnPattern aria-label="原图花型"></select></section>
@@ -85,8 +85,10 @@ const chinaRows=[{"cn":true,"link":"https://www.alibaba.com/product-detail/Ameri
 let cnReport='正在核对中国选款库…'
 function cnSummary(){
  const cnAll=[...new Map([...chinaRows,...days.flatMap(d=>d.rows.filter(x=>x.cn))].map(x=>[x.link,x])).values()];let n=cnAll.filter(r=>r.brand==='阿里巴巴国际站').length
- $('cnGo').textContent='中国市场 '+cnAll.length+' 款 · 阿里巴巴国际站 '+n+' 款 ↗'
- $('cnCheck').textContent=cnReport
+ $('cnGo').textContent='中国市场 '+cnAll.length+' 款 ↗'
+ const counts=new Map()
+ for(let r of days[0]?.rows||[])if(r.cn)counts.set(r.brand,1+(counts.get(r.brand)||0))
+ $('cnCheck').textContent=(counts.size?'本期中国组 · '+[...counts].map(([b,v])=>b+' '+v+' 款').join(' / ')+'　':'')+cnReport
 }
 function applyCN(rows){
  if(!Array.isArray(rows)||!rows.length||rows.length>20000||new Set(rows.map(r=>r.link)).size!==rows.length)throw Error()
@@ -155,6 +157,11 @@ function install(d){
  if(!Array.isArray(d)||!d.length)throw Error()
  let today=new Date(Date.now()+28800000).toISOString().slice(0,10);let next=d.filter(x=>x.day<=today).map(x=>{if(!/^20\d\d-\d\d-\d\d$/.test(x.day))throw Error()
  return {day:x.day,rows:x.rows.map((r,i)=>{
+ const store=/^https:\/\/detail\.1688\.com\/offer\/\d{5,22}\.html$/.test(r.link)?'1688':/^https:\/\/detail\.tmall\.com\/item\.htm\?id=\d{5,22}$/.test(r.link)?'天猫':''
+ if(store){
+ if(!/^https:\/\/(cbu01|img|gw)\.alicdn\.com\/[a-zA-Z0-9_!.\/-]+$/.test(r.photo))throw Error()
+ return {...r,date:x.day,code:x.day.slice(5)+' · '+String(i+1).padStart(2,'0'),cn:true,brand:store}
+ }
  if(!/^https:\/\/(www\.alibaba\.com|pillowperfect\.com|www\.ikea\.(com|cn))\//.test(r.link)||!/^https:\/\/(s\.alicdn\.com|pillowperfect\.com|www\.ikea\.com|file\.app\.ikea\.cn)\//.test(r.photo))throw Error()
  return {...r,date:x.day,code:x.day.slice(5)+' · '+String(i+1).padStart(2,'0'),cn:/^https:\/\/www\.(ikea\.cn|alibaba\.com)\//.test(r.link),brand:r.link.startsWith('https://www.alibaba.com/')?'阿里巴巴国际站':r.link.startsWith('https://www.ikea.cn/')?'宜家中国':r.link.includes('pillowperfect.com')?'Pillow Perfect':'IKEA 宜家'}
  })}}).sort((a,b)=>b.day.localeCompare(a.day))
@@ -655,7 +662,7 @@ function choose(item){
  let k=model.kind;legacy=false;let same=old?.kind===k&&old?.v<3;if(same&&old?.density){$('density').value=old.density;$('densityVal').textContent=old.density}
  let r=active={...item,id,series:slug.replace(/^outdoor-indoor-/,'').split('-').slice(0,2).join('-'),name:item.kind+' · '+item.product}
  let ref=make('div','','actual');ref.append(photo(r,true));$('sourcePanel').replaceChildren(ref);$('sourcePanel').onclick=()=>$('photoOpen').click()
- $('pickName').textContent=r.name+'　'+r.code;$('evi').textContent=r.brand+' · '+r.date+(r.brand==='阿里巴巴国际站'?' · 中国供应商目录图，商品编号 '+r.link.split('_').pop().split('.')[0]+'，下单前请核实具体花色。':'')
+ $('pickName').textContent=r.name+'　'+r.code;$('evi').textContent=r.brand+' · '+r.date+(['1688','天猫'].includes(r.brand)&&!domesticPhoto(r)?' · 国内商品目录配图，具体花色请核对商品页。':r.brand==='阿里巴巴国际站'?' · 中国供应商目录图，商品编号 '+r.link.split('_').pop().split('.')[0]+'，下单前请核实具体花色。':'')
  let link=make('a','查看原商品 ↗');link.href=r.link;link.target='_blank';link.rel='noopener noreferrer'
  $('origin').replaceChildren(...(r.manual?[]:[link]))
  $('method').textContent='本地绘制 · 图片和方案仅保存在当前浏览器'

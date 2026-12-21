@@ -1,11 +1,25 @@
 name: Daily market selection
 on:
   workflow_dispatch:
+    inputs:
+      check_only:
+        type: boolean
+        default: false
+        description: Test discovery without writing or deploying
   schedule:
     - cron: '23 5,10,14,21,23 * * *'
 concurrency: daily-public
 jobs:
+  check:
+    if: inputs.check_only == true
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: OFFSET=2 python3 select_daily.py
   select:
+    if: inputs.check_only != true
     runs-on: ubuntu-latest
     permissions:
       contents: write
