@@ -7,19 +7,20 @@
 <h1 id="heading">每日选款</h1><p id="status" aria-live="polite">正在读取商品目录…</p>
 <div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><button id="newCN"></button><button id="newUS"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
 <style>
-#cnBox{padding:16px;background:#eaf0e8;border:1px solid #ceddcf;border-radius:16px;margin-bottom:15px}
-#cnBox section{margin:9px 0}#cnBox input,#cnBox select{max-width:100%;min-width:0}#cnBox input[type=url]{flex:1;min-width:145px}#cnBox summary{cursor:pointer;font-weight:bold}#cnBox a{background:white}#cnBox small{display:block}
+#cnImport,#cnBox{padding:16px;background:#eaf0e8;border:1px solid #ceddcf;border-radius:16px;margin-bottom:15px}
+#cnImport section,#cnBox section{margin:9px 0}#cnImport input,#cnImport select,#cnBox input,#cnBox select{max-width:100%;min-width:0}#cnImport input[type=url]{flex:1;min-width:145px}#cnImport summary{cursor:pointer;font-weight:bold}#cnBox a{background:white}#cnImport small,#cnBox small{display:block}
 </style>
+<details id="cnImport"><summary>＋ 收录国内商品并开款</summary>
+<form id=cnForm><section><input type=url required placeholder="粘贴商品详情链接" id=cnURL aria-label="商品详情链接"><select id=cnProduct aria-label="商品类别"></select><select id=cnPattern aria-label="原图花型"></select></section>
+<section><input type=file required id=cnPhoto accept="image/png,image/jpeg,image/webp" aria-label="商品图"><button class=on>保存到本机并开款</button></section>
+<small>支持天猫、拼多多和 1688。请选择不含个人信息的商品图，链接仅保留商品编号。导入款只存于此浏览器。</small>
+<p role=status id=cnResult></p></form></details>
 <div id=cnBox hidden>
 <section><b>国内平台找款</b><input id=cnTerm aria-label="商品关键词" value="印花椅垫" maxlength=50><select id=cnPreset aria-label="常用搜索"><option>印花椅垫</option><option>海绵坐垫</option><option>户外椅垫</option><option>沙发垫</option><option>抱枕套</option><option>窗帘</option><option>桌布</option></select></section>
 <section id=cnLinks></section>
 <small>在平台新窗口搜索，可能需要登录或验证。天猫、拼多多、1688 可搜款并在本机收录。新日报优先搜索天猫和 1688，按实际来源收录。历史国际站款保留。目录配图仅供参考，商品详情可能需要登录。</small>
 <hr style="border:0;border-top:1px solid #ccdacb">
-<details><summary>＋ 收录国内商品并开款</summary>
-<form id=cnForm><section><input type=url required placeholder="粘贴商品详情链接" id=cnURL aria-label="商品详情链接"><select id=cnProduct aria-label="商品类别"></select><select id=cnPattern aria-label="原图花型"></select></section>
-<section><input type=file required id=cnPhoto accept="image/png,image/jpeg,image/webp" aria-label="商品图"><button class=on>保存到本机并开款</button></section>
-<small>支持天猫、拼多多和 1688。请选择不含个人信息的商品图，链接仅保留商品编号。导入款只存于此浏览器。</small>
-<p role=status id=cnResult></p></form></details>
+
 <section><b>中国选款库</b><select id=cnFilter aria-label="商品来源"><option value="">全部平台</option><option>天猫</option><option>拼多多</option><option>1688</option><option>阿里巴巴国际站</option><option>宜家中国</option></select></section>
 </div>
 <section><select id="type" aria-label="产品类别"></select><select id="kind" aria-label="花型类别"></select><input id="query" type="search" placeholder="搜索花型、产品或品牌"><b id="count"></b></section>
@@ -222,7 +223,7 @@ async function sync(){
  }catch{offline=true;if(days.length)render();else $('status').textContent='目录暂时无法连接，请点右上角检查更新。'}
  finally{await chinaLoad;clearTimeout(timer);busy=false;$('reload').disabled=false}
 }
-function switchTo(v){mode=v||'latest';if(cnActive())$('cnFilter').value='';
+function switchTo(v){if(v==='china')$('cnImport').open=true;mode=v||'latest';if(cnActive())$('cnFilter').value='';
  if(cnActive()||location.hash==='#china')history.replaceState(null,'',location.pathname+location.search+(cnActive()?'#china':''))
  $('query').value=$('type').value=$('kind').value='';render()}
 for(let k of ['newCN','newUS','china','latest','all','stars','samples','mine'])$(k).onclick=()=>switchTo(k)
@@ -1425,6 +1426,6 @@ $('cnProduct').replaceChildren(...['椅垫','坐垫','沙发垫','户外椅垫',
  $('cnPattern').replaceChildren(...['按图分析','蕨叶细枝',...Object.keys(byKind)].map(v=>new Option(v,v)))
  try{applyCN(JSON.parse(localStorage.getItem("radarChinaV1")))}catch{}
  cnSummary();cnSearch();refreshFilters();try{offline=true;install(JSON.parse(localStorage.getItem('radarStaffFeed')))}catch{}
- if(cnActive())render()
+ if(cnActive()){$('cnImport').open=true;render()}
  sync();setInterval(()=>{if(!document.hidden)sync()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 </script></html>
