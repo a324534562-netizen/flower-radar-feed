@@ -209,7 +209,7 @@ function render(){
  h.setAttribute('aria-label','收藏 '+r.code);h.setAttribute('aria-pressed',String(stars.has(r.link)));h.onclick=()=>like(r)
  art.append(photo(r));art.onclick=open.onclick=()=>show(r);l.href=r.link;l.target='_blank';l.rel='noopener noreferrer';if(!r.manual)f.append(l);else l.remove()
  const pick=make('button',data.samples[r.link]?'继续开款':'选中开款','on');pick.onclick=()=>choose(r);f.append(open,pick)
- a.append(art,h,make('h3',(studies22[r.link.split('/').pop()]?.label||r.kind)+' · '+r.product),make('small',r.brand+'　'+r.code),f);frag.append(a)
+ a.append(art,h,make('h3',(studies22[r.link.split('/').filter(Boolean).pop()]?.label||r.kind)+' · '+r.product),make('small',r.brand+'　'+r.code),f);frag.append(a)
  }
  if(cnActive()&&!list.length)frag.append(make('p','当前筛选暂无收录。可在上方搜索商品，再点「＋ 收录国内商品并开款」。'))
  $('grid').replaceChildren(frag)
@@ -285,7 +285,7 @@ function suggestFrame(im){
 }
 function outline(){
  const c=$('outline'),g=c.getContext('2d'),q=model.frame
- g.drawImage(model.src,0,0,480,480);g.beginPath();g.rect(0,0,480,480);g.moveTo(q[0]*4,q[1]*4)
+ c.style.aspectRatio=model.src.width+'/'+model.src.height;c.style.height='auto';g.drawImage(model.src,0,0,480,480);g.beginPath();g.rect(0,0,480,480);g.moveTo(q[0]*4,q[1]*4)
  for(let i=2;i<8;i+=2)g.lineTo(q[i]*4,q[i+1]*4)
  g.closePath();g.fillStyle='#082a3688';g.fill('evenodd');g.strokeStyle='#fff';g.lineWidth=3;g.stroke()
  for(let i=0;i<8;i+=2){g.beginPath();g.arc(q[i]*4,q[i+1]*4,12,0,7);g.fillStyle='#097c66';g.fill();g.stroke()}
@@ -374,7 +374,7 @@ function studyPrint(c){
  return {fern,n,px,angle:Math.atan2(2*xy,xx-yy)*.5,coverage:ink/65536}
 }
 // Build reusable closed outlines from the selected fabric, without transferring photo shading.
-function contours(v=0){
+function contours(){
  const {px,n}=model.study
  const rgb=model.p.map(x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)))
  let mask=new Uint8Array(n*n)
@@ -403,8 +403,7 @@ function contours(v=0){
  }
  for(const start of next.keys())while(next.has(start)){
  let a=start,q=[]
- do{const x=a%w,y=Math.floor(a/w),k=[0,3.2,-4.2][v]*Math.sin(Math.PI*x/n)*Math.sin(Math.PI*y/n)
- q.push([x+k*Math.sin(y*.048),y+k*Math.cos(x*.043)]);let list=next.get(a);if(!list)break;next.delete(a);let b=list.pop();if(list.length)next.set(a,list);a=b}while(a!==start)
+ do{q.push([a%w,Math.floor(a/w)]);let list=next.get(a);if(!list)break;next.delete(a);let b=list.pop();if(list.length)next.set(a,list);a=b}while(a!==start)
  if(q.length<10)continue
  let last=q[q.length-1];path.moveTo((last[0]+q[0][0])/2,(last[1]+q[0][1])/2)
  for(let j=0;j<q.length;j++){let u=q[j],v=q[(j+1)%q.length];path.quadraticCurveTo(...u,(u[0]+v[0])/2,(u[1]+v[1])/2)}
@@ -415,15 +414,16 @@ function contours(v=0){
 }
 function flatPrint(g,c,v){
  const n=model.study.n
- if(!model.paths)model.paths=[]
- const paths=model.paths[v]||(model.paths[v]=contours(v))
+ const paths=model.paths||(model.paths=contours())
  g.fillStyle=colors[0];g.fillRect(0,0,720,720)
  const count=isSingle()?1:Math.max(1,Math.round(+$('density').value/2)),s=720/count
  for(let y=0;y<count;y++)for(let x=0;x<count;x++){
  g.save();g.translate(x*s,y*s);g.scale(s/n,s/n)
- if(!isSingle()&&((x+offset)%2===1)){g.translate(n,0);g.scale(-1,1)}
+ const aspect=model.cropAspect||1,wx=Math.min(1,aspect),hy=Math.min(1,1/aspect)
+ g.translate(n*(1-wx)/2,n*(1-hy)/2);g.scale(wx,hy)
+ if(!isSingle()&&count>1&&((x+offset)%2===1)){g.translate(n,0);g.scale(-1,1)}
  if(!isSingle()&&y%2){g.translate(0,n);g.scale(1,-1)}
- if(v===1&&isSingle()){g.translate(8,8);g.scale(.95,.95)}
+ if(v===1){g.translate(6,6);g.scale(.9625,.9625)}
  for(let i=0;i<3;i++){g.fillStyle=g.strokeStyle=colors[i+1];g.fill(paths[i],'evenodd');g.lineWidth=[.3,.65,1.2][v];g.stroke(paths[i])}
  g.restore()
  }
@@ -440,6 +440,8 @@ function choosePrint(k){
 function computeFace(saved){
  const q=model.used,im=model.src,W=im.width,H=im.height
  const size=(j,k)=>Math.hypot((q[j]-q[k])*W/120,(q[j+1]-q[k+1])*H/120)
+ const ratioX=(size(0,2)+size(4,6))/(size(0,6)+size(2,4))
+ model.cropAspect=ratioX
  const pixels=Math.round(Math.min((size(0,2)+size(4,6))/2,(size(0,6)+size(2,4))/2))
  const n=Math.min(2400,Math.max(384,Math.round(Math.max(size(0,2),size(2,4))*1.25)))
  const c=paper(n),ctx=c.getContext('2d'),w=Math.min(3072,W),h=Math.min(3072,H),src=paper(w,h),g=src.getContext('2d')
@@ -454,7 +456,7 @@ function computeFace(saved){
  }}
  ctx.putImageData(F,0,0);model.face=c;model.signal=readStructure(c)
  if(!model.forced){
- model.single=defaultSingle(active)||radial(c)||!!active.manual
+ model.single=defaultSingle(active)||radial(c)||!!active.manual||Math.abs(Math.log(model.cropAspect))>.08
  setLayout(saved?.layout?saved.layout==='single':model.single)
  if(saved?.scale&&(!isSingle()||saved.layout))$('scaleN').value=saved.scale
  }
@@ -516,7 +518,7 @@ function surface(choice,N=720){
  g.drawImage(src,-N/2,-N/2,N,N)
  return c
  }
- const m=Math.min(10,Math.max(1,Math.round(2*+$('density').value/model.count))),step=N/m
+ const m=Math.min(10,Math.max(1,Math.round(+$('density').value/model.count))),step=N/m
  const margin=[.015,.045,.08][choice],crop=n*margin
  // Feather the edges using neighbouring pixels from the same motif.
  const side=Math.max(64,Math.round(n-2*crop)),unit=paper(side),u=unit.getContext('2d')
@@ -553,7 +555,7 @@ async function readFace(r,url,saved){
  model.brown=model.ring&&im.src===hd
  if(im.src===hd&&hd!==url) {const img=$('sourcePanel').querySelector('img');if(img)img.src=hd}
  
- if(url!==r.photo||saved?.localFace){const side=Math.min(2048,Math.max(im.width,im.height)),small=paper(side);small.getContext('2d').drawImage(im,0,0,side,side);model.localFace=small.toDataURL('image/jpeg',.9)}
+ if(url!==r.photo||saved?.localFace){const z=Math.min(1,2048/Math.max(im.width,im.height)),small=paper(Math.round(z*im.width),Math.round(z*im.height));small.getContext('2d').drawImage(im,0,0,small.width,small.height);model.localFace=small.toDataURL('image/jpeg',.9)}
  let slug=r.link.split('/').filter(Boolean).pop()
  const full=[0,0,120,0,120,120,0,120]
  model.initial=(r.manual||url!==r.photo?full:frames[slug]||(defaultSingle(r)?[6,6,114,6,114,114,6,114]:suggestFrame(im))).slice()
@@ -578,12 +580,13 @@ $('srcFile').onchange=async e=>{
 }
 
 const studies22={"987324510619.html": {"label": "米白细碎枝花", "recipe": "garden", "num": 0, "count": 9, "kind": "米白细碎枝花", "matched": true, "p": ["#f8f4eb", "#b7a18a", "#9d9c75", "#e3c9b1"], "solo": false}, "997057560010.html": {"label": "红结碎花", "recipe": "garden", "num": 1, "count": 8, "kind": "红结碎花", "matched": true, "p": ["#fbf2eb", "#c52539", "#60784a", "#db8291"], "solo": false}, "649046956764.html": {"label": "蓝灰复古拼布", "recipe": "quilt", "num": 2, "count": 6, "kind": "蓝灰复古拼布", "matched": true, "p": ["#ece2d6", "#6b7787", "#b5b6c1", "#a6837e"], "solo": false}, "774168307558.html": {"label": "圆垫蓝底小花", "recipe": "garden", "num": 3, "count": 6, "kind": "圆垫蓝底小花", "matched": true, "p": ["#78afc4", "#f0ba57", "#758951", "#f4edce"], "solo": false}, "1025600382337.html": {"label": "菱格拼布围边", "recipe": "frame", "num": 4, "count": 5, "kind": "菱格拼布围边", "matched": true, "p": ["#f7ead5", "#8c93ab", "#e5aaa1", "#c8ccae"], "solo": true}, "670419205209.html": {"label": "粉花水绿底", "recipe": "garden", "num": 5, "count": 4, "kind": "粉花水绿底", "matched": true, "p": ["#bbe1d9", "#e68490", "#899251", "#fff0d6"], "solo": false}, "811610976905.html": {"label": "米白小花束", "recipe": "garden", "num": 6, "count": 6, "kind": "米白小花束", "matched": true, "p": ["#f9f4eb", "#ad8990", "#829484", "#e7bf95"], "solo": false}, "558347165159.html": {"label": "黑底白菱线", "recipe": "lattice", "num": 7, "count": 5, "kind": "黑底白菱线", "matched": true, "p": ["#191921", "#f3ede4", "#908e94", "#ffffff"], "solo": false}, "990381571483.html": {"label": "绿底白雏菊围边", "recipe": "border", "num": 8, "count": 5, "kind": "绿底白雏菊围边", "matched": true, "p": ["#66773a", "#fdfcef", "#273e24", "#e9b835"], "solo": true}, "892528632504.html": {"label": "蓝白套方格", "recipe": "rings", "num": 9, "count": 4, "kind": "蓝白套方格", "matched": true, "p": ["#172f68", "#fffff2", "#6684af", "#bfd5e4"], "solo": false}, "988322750682.html": {"label": "姜黄小花圆点", "recipe": "dot", "num": 10, "count": 10, "kind": "姜黄小花圆点", "matched": true, "p": ["#eda438", "#f7deac", "#8e525e", "#eeeadc"], "solo": false}, "660014321630.html": {"label": "蓝白田园拼布", "recipe": "quilt", "num": 11, "count": 4, "kind": "蓝白田园拼布", "matched": true, "p": ["#f4ecd9", "#355784", "#b1bf98", "#e3b69a"], "solo": false}, "1073531933899.html": {"label": "红白细格", "recipe": "check", "num": 12, "count": 18, "kind": "红白细格", "matched": true, "p": ["#fef4eb", "#ae3b46", "#c76c68", "#781e30"], "solo": false}, "732234555014.html": {"label": "黑白小格", "recipe": "check", "num": 13, "count": 13, "kind": "黑白小格", "matched": true, "p": ["#f8f2de", "#242321", "#484538", "#121114"], "solo": false}, "928970489183.html": {"label": "浅灰蕨叶", "recipe": "leaf", "num": 14, "count": 5, "kind": "浅灰蕨叶", "matched": true, "p": ["#f6f5ef", "#adb7b7", "#c4cece", "#e4e3df"], "solo": false}, "742374832821.html": {"label": "圆垫珊瑚花丛", "recipe": "garden", "num": 15, "count": 3, "kind": "圆垫珊瑚花丛", "matched": true, "p": ["#ea965e", "#c54b48", "#647042", "#f4c9aa"], "solo": false}, "843075536477.html": {"label": "藏蓝放射枝叶", "recipe": "leaf", "num": 16, "count": 3, "kind": "藏蓝放射枝叶", "matched": true, "p": ["#d8c79b", "#203250", "#37476a", "#f5efda"], "solo": false}, "763999927262.html": {"label": "咖色格纹拼布", "recipe": "quilt", "num": 17, "count": 5, "kind": "咖色格纹拼布", "matched": true, "p": ["#eadfc9", "#45302b", "#998169", "#c9b9a3"], "solo": false}, "1031436646425.html": {"label": "黑底彩色花枝", "recipe": "garden", "num": 18, "count": 3, "kind": "黑底彩色花枝", "matched": true, "p": ["#191e20", "#ec6241", "#668d58", "#fff1ae"], "solo": false}, "1099374450731.html": {"label": "黑白半圆拼块", "recipe": "arc", "num": 19, "count": 3, "kind": "黑白半圆拼块", "matched": true, "p": ["#f8f6f0", "#151515", "#434343", "#cccccc"], "solo": false}, "glamour-triangle-gold-white-rectangular-throw-pillow": {"label": "金白对角三角", "recipe": "triangle", "num": 20, "count": 6, "kind": "金白对角三角", "matched": true, "p": ["#f9f6ed", "#ab8449", "#d3ba87", "#775637"], "solo": false}, "griffin-gold-16-5-inch-throw-pillow": {"label": "银灰星格", "recipe": "star", "num": 21, "count": 4, "kind": "银灰星格", "matched": true, "p": ["#ccc9bf", "#6e6960", "#908b84", "#f5f2ed"], "solo": false}, "metallic-sentiments-gold-18-inch-throw-pillow": {"label": "节日金字雪花", "recipe": "greet", "num": 22, "count": 4, "kind": "节日金字雪花", "matched": true, "p": ["#f9f7f6", "#1d1919", "#c5a568", "#847c72"], "solo": true}, "modern-geometric-16-inch-throw-pillow-red-silver": {"label": "酒红小人字", "recipe": "chevron", "num": 23, "count": 9, "kind": "酒红小人字", "matched": true, "p": ["#981f32", "#edded5", "#9e8974", "#6d2525"], "solo": false}, "christmas-trees-16-5-inch-throw-pillow": {"label": "红白圣诞树拼格", "recipe": "tree", "num": 24, "count": 2, "kind": "红白圣诞树拼格", "matched": true, "p": ["#c91322", "#fbf4e5", "#40613c", "#e6b867"], "solo": true}, "indoor-matisse-black-natural-18-inch-throw-pillow-18-in-l-x-18-in-w-x-5-in-d": {"label": "黑色剪影枝叶", "recipe": "leaf", "num": 25, "count": 3, "kind": "黑色剪影枝叶", "matched": true, "p": ["#c6ab95", "#181417", "#281c1a", "#151010"], "solo": false}, "oxford-charcoal-16-5-inch-throw-pillow": {"label": "浅灰细织纹", "recipe": "weave", "num": 26, "count": 5, "kind": "浅灰细织纹", "matched": true, "p": ["#d3cfd3", "#aba7ae", "#e1dce0", "#c7c1ca"], "solo": false}, "sequin-horizontal-stripe-red-cream-18-inch-throw-pillow": {"label": "红银横宽条", "recipe": "bands", "num": 27, "count": 3, "kind": "红银横宽条", "matched": true, "p": ["#d7d4cd", "#971329", "#c92c37", "#807570"], "solo": false}, "indoor-scott-chalk-black-off-white-gray-18-inch-throw-pillow-18-in-l-x-18-in-w-x-5-in-d": {"label": "米底黑虚线格", "recipe": "dash", "num": 28, "count": 5, "kind": "米底黑虚线格", "matched": true, "p": ["#f3e5dd", "#30211c", "#90736c", "#66514a"], "solo": false}, "outdoor-indoor-lake-life-fishing-throw-pillow": {"label": "湖蓝钓鱼定位", "recipe": "fish", "num": 29, "count": 3, "kind": "湖蓝钓鱼定位", "matched": true, "p": ["#89b8ca", "#203749", "#b4372a", "#e5c398"], "solo": true}, "outdoor-indoor-leaf-block-teal-citron-blue-off-white-rectangular-throw-pillow-set-of-2-18-5-in-l-x-11-5-in-w-x-5-in-d": {"label": "蓝绿大叶拼块", "recipe": "petals", "num": 30, "count": 2, "kind": "蓝绿大叶拼块", "matched": true, "p": ["#f7f6ef", "#31818c", "#233849", "#bfb575"], "solo": false}, "outdoor-indoor-love-life-at-the-lake-outdoor-indoor-throw-pillow": {"label": "湖畔文字定位", "recipe": "lake", "num": 31, "count": 3, "kind": "湖畔文字定位", "matched": true, "p": ["#c6d1dc", "#2f455c", "#c25332", "#6f8550"], "solo": true}, "merry-christmas-throw-pillow": {"label": "圣诞松树竖条", "recipe": "pine", "num": 32, "count": 3, "kind": "圣诞松树竖条", "matched": true, "p": ["#f5f3f1", "#231d25", "#9b1629", "#8a808b"], "solo": true}, "indoor-natural-pumpkin-stripe-gray-white-green-round-throw-pillow-12-in-l-x-12-in-w-x-5-5-in-d": {"label": "南瓜黑白细竖纹", "recipe": "pin", "num": 33, "count": 19, "kind": "南瓜黑白细竖纹", "matched": true, "p": ["#f2f1ec", "#343436", "#85888a", "#a5a5a5"], "solo": false}, "on-course-verte-wicker-seat-cushion": {"label": "草绿复合条", "recipe": "stripe", "num": 34, "count": 3, "kind": "草绿复合条", "matched": true, "p": ["#f5efe5", "#61935a", "#35868a", "#a6b784"], "solo": false}, "remi-lagoon-rounded-corners-chair-cushion": {"label": "湖绿混色织纹", "recipe": "weave", "num": 35, "count": 6, "kind": "湖绿混色织纹", "matched": true, "p": ["#448d8d", "#155758", "#7fb4b0", "#3a8084"], "solo": false}, "sundeck-orange-rounded-chair-cushion": {"label": "橙色素织", "recipe": "weave", "num": 36, "count": 4, "kind": "橙色素织", "matched": true, "p": ["#e36616", "#b4480c", "#f69244", "#e06c19"], "solo": false}, "painted-triangles-verte-wicker-seat-cushion": {"label": "薄荷碎三角", "recipe": "triangle", "num": 37, "count": 15, "kind": "薄荷碎三角", "matched": true, "p": ["#f4f6f0", "#6c9c99", "#96bdb1", "#446d6b"], "solo": false}, "outdoor-indoor-pensacola-multi-pensacola-multi-multicolored-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "水蓝彩色大花", "recipe": "garden", "num": 38, "count": 3, "kind": "水蓝彩色大花", "matched": true, "p": ["#91d7d3", "#ed526b", "#76a259", "#f6d653"], "solo": false}, "outdoor-indoor-st-lucia-stripe-blue-rounded-corners-seat-cushion-set-of-2-15-5-in-l-x-18-5-in-w-x-3-in-d": {"label": "红蓝绿粗细条", "recipe": "stripe", "num": 39, "count": 3, "kind": "红蓝绿粗细条", "matched": true, "p": ["#f6eae1", "#a92536", "#246d89", "#659439"], "solo": false}}
+Object.assign(studies22,{"Floral-Block-Print-Tufted-Chair-Pad_1601887248578.html": {"label": "花卉", "recipe": "garden", "num": 282, "count": 6, "kind": "花卉", "matched": true, "p": ["#fff6e8", "#c84254", "#729277", "#e9b583"], "solo": false}, "40x40cm-Knitted-Flowers-Pattern-Square-Chair_1601106016140.html": {"label": "花卉", "recipe": "quilt", "num": 283, "count": 5, "kind": "花卉", "matched": true, "p": ["#ece2ce", "#816b74", "#94acbb", "#ca928c"], "solo": false}, "Cuscino-Sedile-Different-Colors-for-Selection_1600843360178.html": {"label": "波点", "recipe": "dots", "num": 284, "count": 6, "kind": "波点", "matched": true, "p": ["#c92072", "#ffe6ba", "#ffffff", "#90365c"], "solo": false}, "Brown-Color-Pillows-Cushions-for-Sofa_1601457540769.html": {"label": "旋纹", "recipe": "swirl", "num": 285, "count": 1, "kind": "旋纹", "matched": true, "p": ["#f5f1dd", "#71442a", "#966340", "#41241a"], "solo": true}, "Digital-Print-Outdoor-Waterproof-Throw-Pillow_1602012670136.html": {"label": "枝叶", "recipe": "garden", "num": 286, "count": 3, "kind": "枝叶", "matched": true, "p": ["#19385a", "#f1f1ec", "#81a6ba", "#bbd8e0"], "solo": false}, "Round-Memory-Foam-Seat-Cushion-40cm_1601955327975.html": {"label": "多色条纹", "recipe": "stripe", "num": 287, "count": 6, "kind": "多色条纹", "matched": true, "p": ["#f3ece0", "#a13639", "#357093", "#212e4d"], "solo": false}, "Towel-Embroidered-Plant-Flower-Cushion-Cover_1601018765258.html": {"label": "花卉", "recipe": "garden", "num": 288, "count": 3, "kind": "花卉", "matched": true, "p": ["#fef6ec", "#d05329", "#486657", "#eabc28"], "solo": false}, "Factory-Direct-Daisy-Pillow-Cover-Elegant_1601934397716.html": {"label": "花卉", "recipe": "garden", "num": 289, "count": 3, "kind": "花卉", "matched": true, "p": ["#fffaf0", "#f56624", "#7aa641", "#eaac26"], "solo": false}, "Brown-Cream-Checkerboard-Pillow-Cover-Floral_1602036157482.html": {"label": "棋盘格", "recipe": "chess", "num": 290, "count": 5, "kind": "棋盘格", "matched": true, "p": ["#f3eee2", "#412e29", "#614537", "#92765e"], "solo": false}, "Bold-Stripe-Navy-Blue-Water-Repellent_1601937051731.html": {"label": "竖条纹", "recipe": "pin", "num": 291, "count": 4, "kind": "竖条纹", "matched": true, "p": ["#ffffff", "#1c5092", "#355894", "#587ea9"], "solo": false}, "Striped-Two-Piece-Patio-Chair-Cushion_1602046412551.html": {"label": "多色条纹", "recipe": "stripe", "num": 292, "count": 4, "kind": "多色条纹", "matched": true, "p": ["#f9f8ee", "#537486", "#8ca3b5", "#283b4a"], "solo": false}, "Waterproof-Round-Chair-Cushion-High-Density_1601911358248.html": {"label": "横条纹", "recipe": "bands", "num": 293, "count": 5, "kind": "横条纹", "matched": true, "p": ["#f4e9df", "#484847", "#748689", "#715433"], "solo": false}, "Cushion-Cover-Boho-Farmhouse-Embroidery-Flowers_1601557797035.html": {"label": "花卉", "recipe": "garden", "num": 294, "count": 4, "kind": "花卉", "matched": true, "p": ["#ffffea", "#dd7452", "#748b39", "#6b7ac2"], "solo": false}, "New-Washable-Creamy-Style-Chenille-Floral_12000003650052.html": {"label": "花卉", "recipe": "leaf", "num": 295, "count": 4, "kind": "花卉", "matched": true, "p": ["#f0e8d6", "#867862", "#999278", "#acb39e"], "solo": false}, "High-End-3D-Floral-Embroidery-Silk_1602009778011.html": {"label": "花束", "recipe": "bouquet", "num": 296, "count": 1, "kind": "花束", "matched": true, "p": ["#163930", "#c95653", "#958944", "#f5c39c"], "solo": true}, "Towel-Embroidered-Cotton-Pillowcase-Country-Style_1601594053979.html": {"label": "花卉", "recipe": "garden", "num": 297, "count": 4, "kind": "花卉", "matched": true, "p": ["#fbf5ed", "#dc6549", "#849650", "#ebc050"], "solo": false}, "Linen-Square-Throw-Pillow-Covers-18x18_1601780875656.html": {"label": "花卉", "recipe": "garden", "num": 298, "count": 5, "kind": "花卉", "matched": true, "p": ["#fef7e9", "#d57883", "#74945a", "#e17b41"], "solo": false}, "Hoshom-Vintage-Floral-Rose-Print-Ruffle_1601853135725.html": {"label": "花卉", "recipe": "garden", "num": 299, "count": 5, "kind": "花卉", "matched": true, "p": ["#fff4e7", "#d9507a", "#789252", "#e9a2b5"], "solo": false}, "Brown-Coconut-Tree-Embroidery-Square-Pillowcase_1601753888864.html": {"label": "棕榈树", "recipe": "treePalm", "num": 300, "count": 1, "kind": "棕榈树", "matched": true, "p": ["#211c15", "#d7bd8e", "#b59666", "#f4e5c1"], "solo": true}, "For-New-Arrival-Plant-Floral-Throw_1601840240069.html": {"label": "花卉", "recipe": "garden", "num": 301, "count": 4, "kind": "花卉", "matched": true, "p": ["#f0e9dc", "#9c5249", "#6b7359", "#ba8a72"], "solo": false}, "outdoor-indoor-bora-cay-red-bora-cay-red-multicolored-red-green-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "花卉", "recipe": "garden", "num": 302, "count": 3, "kind": "花卉", "matched": true, "p": ["#a23743", "#f0b168", "#80aa8e", "#72b5c9"], "solo": false}, "outdoor-indoor-delray-natural-natural-white-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "枝叶", "recipe": "leaf", "num": 303, "count": 4, "kind": "枝叶", "matched": true, "p": ["#c8bca5", "#fdf9ef", "#f5efe8", "#f8f7f1"], "solo": false}, "outdoor-indoor-dina-seaside-blue-dina-seaside-blue-blue-tan-white-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "多色条纹", "recipe": "stripe", "num": 304, "count": 4, "kind": "多色条纹", "matched": true, "p": ["#dff5f2", "#418caa", "#55bdbe", "#6b81a4"], "solo": false}, "outdoor-indoor-fanfare-sonoma-fanfare-sonoma-multicolored-tan-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "团花", "recipe": "wheel", "num": 305, "count": 3, "kind": "团花", "matched": true, "p": ["#e1dec9", "#c76148", "#73856b", "#a3bab0"], "solo": false}, "outdoor-indoor-garden-blooms-multi-pink-rounded-corners-seat-cushion-set-of-2-15-5-in-l-x-18-5-in-w-x-3-in-d": {"label": "花卉", "recipe": "garden", "num": 306, "count": 3, "kind": "花卉", "matched": true, "p": ["#318997", "#d42851", "#609348", "#dd852e"], "solo": false}, "outdoor-indoor-keyzu-medallion-mariner-keyzu-medallion-mariner-blue-tan-off-white-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "卷草连格", "recipe": "scroll", "num": 307, "count": 4, "kind": "卷草连格", "matched": true, "p": ["#e4dddb", "#374778", "#8796ba", "#3e6697"], "solo": false}, "outdoor-indoor-lagoa-tile-flamingo-blue-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "团花", "recipe": "wheel", "num": 308, "count": 4, "kind": "团花", "matched": true, "p": ["#206573", "#ba8357", "#143e49", "#d6ab88"], "solo": false}, "outdoor-indoor-major-americana-red-rounded-corners-seat-cushion-set-of-2-15-5-in-l-x-18-5-in-w-x-3-in-d": {"label": "星条", "recipe": "flag", "num": 309, "count": 1, "kind": "星条", "matched": true, "p": ["#f6f0db", "#202c4c", "#b72938", "#ffffff"], "solo": true}, "outdoor-indoor-marlow-aqua-blue-rounded-corners-chair-cushion-40-5-in-l-x-21-in-w-x-3-in-d": {"label": "花卉", "recipe": "garden", "num": 310, "count": 4, "kind": "花卉", "matched": true, "p": ["#79b4bd", "#c75549", "#467c6e", "#e6d28c"], "solo": false}, "muree-primrose-squared-corners-seat-cushion-20x20x3-set-of-2": {"label": "花卉", "recipe": "garden", "num": 311, "count": 3, "kind": "花卉", "matched": true, "p": ["#f9d48b", "#dd3832", "#789549", "#e97740"], "solo": false}, "allee-black-18-inch-throw-pillow": {"label": "团花", "recipe": "wheel", "num": 312, "count": 3, "kind": "团花", "matched": true, "p": ["#191725", "#36304a", "#212236", "#eeeef2"], "solo": false}, "indoor-astd-india-pillows-yellow-green-off-white-18-inch-throw-pillow-18-in-l-x-18-in-w-x-5-in-d": {"label": "多色条纹", "recipe": "stripe", "num": 313, "count": 4, "kind": "多色条纹", "matched": true, "p": ["#efeadf", "#c6b687", "#a09c86", "#858873"], "solo": false}, "pillow-perfect-indoor-decorative-throw-pillow-in-brush-strokes-khaki-18x18-complete-pillow-with-zipper-closure": {"label": "色块", "recipe": "bars", "num": 314, "count": 5, "kind": "色块", "matched": true, "p": ["#e8d0bc", "#c67c69", "#638880", "#e4ad85"], "solo": false}, "contours-black-18-throw-pillow": {"label": "连环格", "recipe": "arc", "num": 315, "count": 4, "kind": "连环格", "matched": true, "p": ["#b7a287", "#171616", "#514534", "#332c26"], "solo": false}, "half-circle-outline-orange-11-5x17-5-inch-rectangular-throw-pillow": {"label": "连环格", "recipe": "arc", "num": 316, "count": 4, "kind": "连环格", "matched": true, "p": ["#c5c0b6", "#565663", "#937874", "#faf1df"], "solo": false}, "indoor-harvest-plaid-pumpkin-orange-green-tan-round-throw-pillow-12-in-l-x-12-in-w-x-5-5-in-d": {"label": "格纹", "recipe": "plaid", "num": 317, "count": 4, "kind": "格纹", "matched": true, "p": ["#a32d25", "#433a35", "#e4d4b6", "#202421"], "solo": false}, "avalon-gold-18-inch-throw-pillow": {"label": "三角拼色", "recipe": "hour", "num": 318, "count": 1, "kind": "三角拼色", "matched": true, "p": ["#e9e7e1", "#4f4037", "#817f77", "#b6b4ae"], "solo": true}, "buffalo-plaid-a-17-inch-throw-pillow": {"label": "字母格", "recipe": "letter", "num": 319, "count": 4, "kind": "字母格", "matched": true, "p": ["#a81924", "#fffffa", "#24191c", "#682233"], "solo": true}, "cardinal-and-pinecone-18-inch-throw-pillow": {"label": "红鸟松枝", "recipe": "bird", "num": 320, "count": 1, "kind": "红鸟松枝", "matched": true, "p": ["#e5e2e2", "#b12b2f", "#44614b", "#412b27"], "solo": true}, "fur-reindeer-square-red-black-18-inch-throw-pillow": {"label": "鹿角格", "recipe": "deer", "num": 321, "count": 4, "kind": "鹿角格", "matched": true, "p": ["#b5262c", "#c7b9a8", "#272023", "#6b3a26"], "solo": true}, "vildpersilja-cushion-cover-black-green-multicolor-floral-pattern-60582335": {"label": "图案", "recipe": "meadow", "num": 227, "count": 4, "kind": "图案", "matched": true, "p": ["#253329", "#ce5040", "#739248", "#d9a357"], "solo": true}, "vildpersilja-cushion-cover-white-multicolor-floral-pattern-70582330": {"label": "图案", "recipe": "meadow", "num": 230, "count": 5, "kind": "图案", "matched": true, "p": ["#f3edd9", "#b42338", "#417651", "#d69431"], "solo": true}, "arenbok-cushion-cover-green-multicolor-floral-pattern-10629750": {"label": "图案", "recipe": "meadow", "num": 231, "count": 3, "kind": "图案", "matched": true, "p": ["#25362b", "#e77e72", "#819864", "#fff1df"], "solo": true}, "hallonbuske-cushion-cover-unbleached-floral-pattern-70625283": {"label": "图案", "recipe": "meadow", "num": 232, "count": 5, "kind": "图案", "matched": true, "p": ["#e5d6bf", "#9e8970", "#91816c", "#c3a576"], "solo": true}, "maevinn-ma-wei-ning-dian-tao-hui-bai-hei-se-hua-hui-tu-an-20601623": {"label": "花卉", "recipe": "sketch", "num": 379, "count": 4, "kind": "花卉", "matched": true, "p": ["#eeeae4", "#242124", "#41775a", "#bb3933"], "solo": true}, "maevinn-ma-wei-ning-dian-tao-duo-se-hua-hui-tu-an-80615127": {"label": "花卉", "recipe": "garden", "num": 377, "count": 4, "kind": "花卉", "matched": true, "p": ["#0d3264", "#f59820", "#148979", "#eed240"], "solo": false}, "outdoor-indoor-herringbone-ink-blue-blue-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": {"label": "人字纹", "recipe": "chevron", "num": 203, "count": 16, "kind": "人字纹", "matched": true, "p": ["#334455", "#aabbdd", "#667788", "#8899aa"], "solo": false}, "outdoor-indoor-cabana-stripe-black-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": {"label": "横条纹", "recipe": "bands", "num": 210, "count": 4, "kind": "横条纹", "matched": true, "p": ["#eeeeff", "#111122", "#333344", "#ccccdd"], "solo": false}, "outdoor-indoor-crosby-ebony-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": {"label": "团花", "recipe": "wheel", "num": 213, "count": 3, "kind": "团花", "matched": true, "p": ["#332233", "#ddccbb", "#777788", "#bb8855"], "solo": false}, "outdoor-indoor-anderson-matte-black-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": {"label": "方格", "recipe": "check", "num": 215, "count": 5, "kind": "方格", "matched": true, "p": ["#ffffff", "#222222", "#665566", "#999999"], "solo": false}, "soleil-blue-green-wicker-seat-cushion-set-of-2": {"label": "阔叶", "recipe": "leaves", "num": 216, "count": 3, "kind": "阔叶", "matched": true, "p": ["#eeffff", "#227799", "#77bb44", "#1166aa"], "solo": false}, "tropique-green-wicker-seat-cushion-set-of-2": {"label": "阔叶", "recipe": "leaves", "num": 218, "count": 3, "kind": "阔叶", "matched": true, "p": ["#222211", "#779944", "#336633", "#ccdd55"], "solo": false}, "outdoor-indoor-delancey-lagoon-blue-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": {"label": "团花", "recipe": "wheel", "num": 219, "count": 2, "kind": "团花", "matched": true, "p": ["#bbdddd", "#336699", "#889944", "#66aabb"], "solo": false}, "outdoor-indoor-hockley-banana-yellow-wicker-seat-cushion-set-of-2-19-in-l-x-19-in-w-x-5-in-d": {"label": "卷草连格", "recipe": "scroll", "num": 224, "count": 6, "kind": "卷草连格", "matched": true, "p": ["#ffcc55", "#ffffff", "#ffeeaa", "#ffbb55"], "solo": false}, "malinda-chair-pad-stripe-gray-20513301": {"label": "竖条纹", "recipe": "pin", "num": 226, "count": 13, "kind": "竖条纹", "matched": true, "p": ["#f5f1e7", "#535452", "#92918a", "#d2cec1"], "solo": false}, "aengsfraeken-chair-pad-yellow-white-indoor-outdoor-00644807": {"label": "波点", "recipe": "dots", "num": 228, "count": 6, "kind": "波点", "matched": true, "p": ["#fbd336", "#fffbea", "#fffdf3", "#fffefa"], "solo": false}, "tjassie-chair-pad-blue-white-check-pattern-10636915": {"label": "图案", "recipe": "check", "num": 229, "count": 14, "kind": "图案", "matched": true, "p": ["#ffffff", "#445566", "#8899aa", "#ccdddd"], "solo": false}, "cottage-mineral-reversible-chair-pad-set-of-2": {"label": "山形纹", "recipe": "zig", "num": 234, "count": 4, "kind": "山形纹", "matched": true, "p": ["#eeeedd", "#88aabb", "#bbbbaa", "#ffffff"], "solo": false}, "new-damask-marine-squared-corners-chair-cushion": {"label": "卷草连格", "recipe": "scroll", "num": 235, "count": 3, "kind": "卷草连格", "matched": true, "p": ["#152751", "#f2efe4", "#428993", "#b6c5c8"], "solo": false}, "outdoor-indoor-carmody-navy-blue-bench-cushion-18-in-l-x-45-in-w-x-3-in-d": {"label": "卷草连格", "recipe": "scroll", "num": 237, "count": 3, "kind": "卷草连格", "matched": true, "p": ["#112244", "#ffffff", "#bbbbcc", "#8899aa"], "solo": false}, "omnia-lagoon-wicker-seat-cushion-set-of-2": {"label": "团花", "recipe": "wheel", "num": 239, "count": 3, "kind": "团花", "matched": true, "p": ["#29898a", "#335d96", "#91b043", "#f8df64"], "solo": false}, "polka-dot-black-wicker-loveseat-cushion": {"label": "波点", "recipe": "dots", "num": 242, "count": 7, "kind": "波点", "matched": true, "p": ["#111111", "#ffffff", "#ffffff", "#ffffff"], "solo": false}, "outdoor-indoor-islamorada-blue-green-blue-green-off-white-chaise-lounge-cushion-80x23x3-80-in-l-x-23-in-w-x-3-in-d": {"label": "阔叶", "recipe": "leaves", "num": 244, "count": 3, "kind": "阔叶", "matched": true, "p": ["#eeeeff", "#117799", "#559944", "#55aacc"], "solo": false}, "outdoor-indoor-lush-leaf-jungle-wicker-seat-cushion-set-of-2": {"label": "阔叶", "recipe": "leaves", "num": 245, "count": 3, "kind": "阔叶", "matched": true, "p": ["#eef2e5", "#456d29", "#8cb455", "#498ca0"], "solo": false}, "indoor-emory-leaf-green-off-white-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": {"label": "卷草连格", "recipe": "scroll", "num": 246, "count": 3, "kind": "卷草连格", "matched": true, "p": ["#aadd66", "#ffffff", "#eeeedd", "#ddff99"], "solo": false}, "swaying-palms-capri-reversible-chair-pad-set-of-2": {"label": "阔叶", "recipe": "leaves", "num": 252, "count": 3, "kind": "阔叶", "matched": true, "p": ["#114433", "#eeccbb", "#229977", "#779999"], "solo": false}, "outdoor-indoor-herringbone-slate-grey-squared-corners-chair-cushion-36-5-in-l-x-18-in-w-x-3-in-d": {"label": "人字纹", "recipe": "chevron", "num": 253, "count": 14, "kind": "人字纹", "matched": true, "p": ["#cccccc", "#555555", "#888888", "#999999"], "solo": false}, "outdoor-indoor-resort-stripe-blue-blue-chaise-lounge-cushion-72-5-in-l-x-21-in-w-x-3-in-d": {"label": "素织", "recipe": "weave", "num": 256, "count": 5, "kind": "素织", "matched": true, "p": ["#385681", "#203358", "#5076a0", "#203553"], "solo": false}, "bymott-curtains-1-pair-white-beige-stripe-with-heading-tape-40509968": {"label": "竖条纹", "recipe": "pin", "num": 257, "count": 16, "kind": "竖条纹", "matched": true, "p": ["#ffffee", "#ccbbaa", "#ddccbb", "#eeeedd"], "solo": false}, "solfibbla-duvet-cover-and-pillowcase-s-white-green-stripe-00611294": {"label": "素织", "recipe": "weave", "num": 258, "count": 5, "kind": "素织", "matched": true, "p": ["#f9f4eb", "#c7bbb0", "#e5dcd1", "#d1c8be"], "solo": false}, "solfibbla-duvet-cover-and-pillowcase-s-white-beige-stripe-10610963": {"label": "素织", "recipe": "weave", "num": 260, "count": 6, "kind": "素织", "matched": true, "p": ["#ffffff", "#bbbbbb", "#eeeeee", "#dddddd"], "solo": false}, "wailea-coast-verte-reversible-chair-pad-set-of-2": {"label": "阔叶", "recipe": "leaves", "num": 262, "count": 3, "kind": "阔叶", "matched": true, "p": ["#eeeeee", "#117744", "#558866", "#334455"], "solo": false}, "kirkland-black-wicker-loveseat-cushion": {"label": "卷草连格", "recipe": "scroll", "num": 266, "count": 5, "kind": "卷草连格", "matched": true, "p": ["#111122", "#ffffff", "#bbbbcc", "#888888"], "solo": false}, "wickenburg-indigo-rounded-corners-chair-cushion": {"label": "竖条纹", "recipe": "pin", "num": 271, "count": 6, "kind": "竖条纹", "matched": true, "p": ["#223344", "#ccdddd", "#778899", "#445566"], "solo": false}, "outdoor-indoor-tortola-midnight-blue-tortola-midnight-blue-blue-green-tan-wicker-loveseat-cushion-19-in-l-x-44-in-w-x-5-in-d": {"label": "阔叶", "recipe": "leaves", "num": 272, "count": 4, "kind": "阔叶", "matched": true, "p": ["#113344", "#99bbbb", "#228888", "#447799"], "solo": false}, "outdoor-indoor-alauda-frost-grey-reversible-chair-pad-set-of-2-15-5-in-l-x-16-in-w-x-4-in-d": {"label": "方格", "recipe": "check", "num": 274, "count": 12, "kind": "方格", "matched": true, "p": ["#eeeeee", "#555555", "#aaaaaa", "#bbbbbb"], "solo": false}, "solfibbla-duvet-cover-and-pillowcase-s-gray-white-stripe-40610933": {"label": "素织", "recipe": "weave", "num": 276, "count": 5, "kind": "素织", "matched": true, "p": ["#ffffee", "#ccccbb", "#eeeedd", "#ddddcc"], "solo": false}, "slanhoestmal-duvet-cover-and-pillowcase-s-orange-white-stripe-10645095": {"label": "竖条纹", "recipe": "pin", "num": 277, "count": 5, "kind": "竖条纹", "matched": true, "p": ["#ffffff", "#ee5522", "#ff9944", "#ffddbb"], "solo": false}, "slanhoestmal-duvet-cover-and-pillowcase-s-light-blue-dark-green-stripe-90632923": {"label": "竖条纹", "recipe": "pin", "num": 278, "count": 4, "kind": "竖条纹", "matched": true, "p": ["#ffffff", "#115544", "#559977", "#ccddcc"], "solo": false}, "maevinn-ma-wei-ning-dian-tao-mao-mi-tu-an-cheng-se-20574950": {"label": "猫咪", "recipe": "cats", "num": 280, "count": 2, "kind": "猫咪", "matched": true, "p": ["#ee8833", "#221122", "#ffffee", "#443333"], "solo": true}, "vinterfint-yun-fen-te-dian-tao-fang-ge-tu-an-hong-se-50634373": {"label": "格纹", "recipe": "plaid", "num": 281, "count": 8, "kind": "格纹", "matched": true, "p": ["#dd3322", "#111122", "#771122", "#ee7744"], "solo": false}, "Square-Printed-Seat-Cushion-Thickened-Soft_1601965912051.html": {"label": "格纹", "recipe": "plaid", "num": 366, "count": 5, "kind": "格纹", "matched": true, "p": ["#eee8dd", "#93afc2", "#d9c57b", "#73859b"], "solo": false}, "Square-Polyester-Upholstery-Soft-Cushion-Protect_1600181904298.html": {"label": "方格", "recipe": "check", "num": 371, "count": 8, "kind": "方格", "matched": true, "p": ["#f4f1e5", "#2e4158", "#6a85a1", "#e0c792"], "solo": false}, "tjassie-ti-ya-xi-yi-zi-dian-lan-se-bai-se-fang-ge-tu-an-60636908": {"label": "方格", "recipe": "check", "num": 376, "count": 10, "kind": "方格", "matched": true, "p": ["#fafaf8", "#536782", "#748499", "#e9ecef"], "solo": false}, "maevinn-ma-wei-ning-dian-tao-duo-se-tiao-wen-tu-an-80615113": {"label": "多色条纹", "recipe": "stripe", "num": 378, "count": 3, "kind": "多色条纹", "matched": true, "p": ["#183036", "#a8c9ab", "#bd5326", "#f5eee9"], "solo": false}})
 function referenceKind(r){
- const m=studies22[r.link.split('/').pop()]?.recipe
- return ({garden:'花卉',leaf:'枝叶',petals:'枝叶',stripe:'多色条纹',bands:'多色条纹',pin:'细条纹',border:'花卉',quilt:'拼布',frame:'拼布',rings:'连环格',lattice:'连环格',check:'方格',dash:'方格',arc:'几何',triangle:'几何',weave:'素织',dot:'波点',pine:'节日定位',tree:'节日定位',greet:'节日定位',lake:'湖景定位',fish:'湖景定位',star:'星格',chevron:'人字纹'})[m]||r.kind
+ const entry=studies22[r.link.split('/').filter(Boolean).pop()];const m=entry?.recipe
+ return ({garden:'花卉',leaf:'枝叶',petals:'枝叶',stripe:'多色条纹',bands:'多色条纹',pin:'细条纹',border:'花卉',quilt:'拼布',frame:'拼布',rings:'连环格',lattice:'连环格',check:'方格',dash:'方格',arc:'几何',triangle:'几何',weave:'素织',dot:'波点',pine:'节日定位',tree:'节日定位',greet:'节日定位',lake:'湖景定位',fish:'湖景定位',star:'星格',chevron:'人字纹'})[m]||entry?.kind||r.kind
 }
 function profile(r){
- const recipe=studies22[r.link.split('/').pop()]
+ const recipe=studies22[r.link.split('/').filter(Boolean).pop()]
  if(recipe&&!domesticPhoto(r))return {...recipe,p:recipe.p.slice()}
  const hit=refMap[r.link.split('/').filter(Boolean).pop()]
  const dir=hit?.[6]||r.kind
@@ -656,7 +659,7 @@ function repeats(v,line=false){
 
 function choose(item){
  model=profile(item)
- model.draw=!!model.recipe||!item.manual&&(!model.matched||(item.cn&&!item.link.startsWith('https://www.ikea.')))
+ model.draw=!item.manual
  if(model.draw){
  const curated={
  '青绿连纹':[7,'#fffaf1','#c70c57','#596528','#ffb65b'],
@@ -670,7 +673,7 @@ function choose(item){
 
  let old=data.samples[item.link],slug=item.link.split('/').filter(Boolean).pop(),digits=slug.match(/(\d{8})$/)
  let id='res'+(digits?digits[1]:Math.abs([...slug].reduce((a,x)=>(a*31+x.charCodeAt(0))|0,0)).toString(36))
- if(model.draw&&old&&!old.redrawn)old={...old,colors:model.p.slice(),layout:undefined,density:null,scale:null,off:0,v:0,shape:undefined}
+ if(model.draw&&old&&!old.redrawn)old={...old,colors:model.p.slice(),layout:undefined,density:null,scale:null,off:0,v:0,shape:undefined,tile:null}
  let k=model.kind;legacy=false;let same=old?.kind===k&&old?.v<3;if(same&&old?.density){$('density').value=old.density;$('densityVal').textContent=old.density}
  let r=active={...item,id,series:slug.replace(/^outdoor-indoor-/,'').split('-').slice(0,2).join('-'),name:(model.recipe?model.label:item.kind)+' · '+item.product}
  let ref=make('div','','actual');ref.append(photo(r,true));$('sourcePanel').replaceChildren(ref);$('sourcePanel').onclick=()=>$('photoOpen').click()
@@ -772,7 +775,7 @@ function designNote(){
  const desc={'青绿连纹':'粉色小花 · 橄榄绿双叶 · 米白底','金底彩色轮花':'金底轮花 · 红绿长瓣 · 对称花心','酒红庭院花':'酒红底 · 蓝红花簇 · 绿叶小花','绿底橘花':'绿底长叶 · 橘白菊花 · 交错枝条'}
  return (desc[model.label]||model.label)+'。仅绘制印花元素，效果图另行模拟。'
 }
-function variantName(i){if(model.recipe)return ['主纹参考','细节收窄','主纹舒展'][i];if(model.kind==='按图提取')return ['选区轮廓',isSingle()?'轮廓留边':'曲线微调','轮廓加粗'][i];if(model.draw)return (isSingle()?['单幅居中','加宽留边','轻转构图']:['原款节奏','细致变奏','舒展变奏'])[i];if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
+function variantName(i){if(model.recipe)return ['主纹参考','细节收窄','主纹舒展'][i];if(model.kind==='按图提取')return ['选区轮廓','适度留白','轮廓加粗'][i];if(model.draw)return (isSingle()?['单幅居中','加宽留边','轻转构图']:['原款节奏','细致变奏','舒展变奏'])[i];if(isSingle())return ['整幅居中','外圈留边','轻转构图'][i];if(!legacy)return ['原纹连排','错位细排','交替转向'][i];let k=$('direction').value;return (artNames[k]||byKind[k])[i]}
 function textile(v,kind,rnd,c,g,ratio,choice=0){
  const [bg,a,b,d]=colors,key=active.series||'',tau=Math.PI*2
  const greg=key==='gregoire-prima',night=key==='clemens-noir',mono=key==='sophia',ink=key==='pom-pom',shrub=kind==='枝叶'
@@ -862,6 +865,89 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  function pine(col){path('M0 -44 L22 -15 H13 L33 10 H20 L42 38 H-42 L-20 10 H-33 L-13 -15 H-22 Z',col);rect(-4,38,8,8,col)}
  function bloom(col){for(let j=0;j<7;j++)at(0,0,j*tau/7,1,()=>{g.beginPath();g.ellipse(0,-15,6,12,0,0,tau);g.fillStyle=col;g.fill()});circ(0,0,6,d)}
  g.lineCap='round'
+ if(m==='sketch'||m==='meadow'){
+ if(m==='sketch'){
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++)at((i+.5)*S,(j+.5)*S,(i+j)*1.4,S/100*f,()=>{
+ path('M-40 -7Q-29 43 32 25',null,b,5)
+ rad(5,()=>path('M0 0C-30 -67 30 -67 0 0',a));circ(0,0,7,d)
+ })
+ }else for(let i=0;i<n;i++){
+ const x=(i+.5)*S
+ path('M'+x+' 690 q-54 -210 0 -385 t0 -249',null,b,4)
+ for(let j=0;j<n;j++)at(x+(j%2?24:-24),(j+.52)*S,(rnd()-.5)*1.1,S/175*f,()=>{
+ at(0,33,(i+j)%2?.8:-.8,.88,()=>branch(b))
+ at(10,0,.3,id===231?1.22:id===232?.35:.66,()=>flower((i+j)%3?d:a,7+(i%3),2))
+ if(id===230){circ(-47,21,18,a);circ(-37,42,13,a)}
+ })
+ }
+ return c
+ }
+ const linen='#fff6df',rad=(n,fn)=>{for(let h=0;h<n;h++)at(0,0,h*tau/n,1,()=>fn(h))}
+ if(m==='wheel'||m==='scroll'){
+ const step=720/n
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+ at((i+.5)*step,(j+.5)*step,0,step/200,()=>{
+ if(m==='scroll'){
+ rad(4,()=>{path('M0 -100 C-18 -66 -84 -75 -79 -30 Q-72 4 -47 -16 C-29 -35 -61 -58 -63 -32',null,a,7*f)
+ g.scale(-1,1);path('M0 -100 C-18 -66 -84 -75 -79 -30 Q-72 4 -47 -16 C-29 -35 -61 -58 -63 -32',null,a,7*f)
+ path('M0 -47 Q-35 -54 0 -70 Q35 -54 0 -47',b,a,3)})
+ path('M0 -44 Q-10 -12 -44 0 Q-12 12 0 44 Q10 12 44 0 Q12 -12 0 -44Z',b,a,5*f)
+ rad(4,()=>path('M0 0Q-18 -9 0 -25Q18 -9 0 0',a));circ(0,0,6,d)
+ }else{
+ const base=[a,b,a,d][(i+j*2+offset)%4],line=id===312?d:linen
+ const N=10+(i+j+offset)%4
+ at(0,0,(i+j)*.37,f,()=>{
+ circ(0,0,88,base);rad(N,()=>{path('M0 -38 Q-39 -63 0 -88 Q39 -63 0 -38Z',mix(base,b,.26),line,2)
+ path('M0 -52Q-16 -63 0 -79 Q16 -63 0 -52Z',base,line,1.4)
+ circ(0,-66,3,line)})
+ circ(0,0,42,mix(base,bg,.39));rad(8,()=>path('M0 -9Q-19 -27 0 -40Q19 -27 0 -9Z',base,line,1.8));circ(0,0,9,d)
+ })
+ }})
+ }
+ if(m==='wheel')for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)at(i*step,j*step,0,step/200*f,()=>rad(8,()=>path('M0 0Q-16 -26 0 -48 Q16 -26 0 0',b,linen,1.8)))
+ return c
+ }
+ if(m==='leaves'){
+ const step=720/n
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+ let x=(i+.2+.45*(j%2))*step,y=(j+.48)*step,angle=(i+j)%2?-.73:.79
+ for(let u of [-720,0,720])for(let v of [-720,0,720]){
+ if(x+u < -step*1.6||y+v < -step*1.6||x+u>720+step*1.6||y+v>720+step*1.6)continue
+ at(x+u,y+v,angle+.16*Math.sin(i*27+j*13+offset)+V*.08,step/170*f,()=>{
+ for(let h=0;h<3;h++)at(0,83,(h-1)*.77,.86+.12*h,()=>{
+ const col=(id===245?[a,b,a,b,d][(h+i+j)%5]:[a,b,d][(h+i+j)%3]),edge=shade(col,-.42)
+ path('M0 0 C-97 -82 -53 -150 16 -202 C6 -144 106 -97 0 0',brush(35,-140,col),edge,1.1)
+ g.clip(new Path2D('M0 0 C-97 -82 -53 -150 16 -202 C6 -144 106 -97 0 0'));for(let k=1;k<18;k++){let l=k/18,w=48*Math.sin(l*Math.PI)**.71,t=-l*182
+ for(let sign of [-1,1])path('M'+(l*l*10)+' '+t+' q'+sign*w*.86+' -12 '+sign*w+' '+(-19-13*Math.sin(l*3)),null,shade(col,k%2?.48:-.26),1.7)}
+ path('M0 2Q-6 -102 16 -200',null,shade(col,.64),2.8)
+ })})
+ }}
+ return c
+ }
+ if(['dots','chess','plaid','letter','deer','cats','zig','bars'].includes(m)){
+ grid((i,j)=>{
+ if(m==='dots'){circ(0,0,23*f,a);if(id===284)circ(0,0,10,b)}
+ else if(m==='bars'){rect(-49,-49,98*f,98,[a,b,d,bg][(i+j*j)%4])}
+ else if(m==='cats'){const col=i===1&&!j?b:a;circ(0,0,41*f,col);path('M-38 -7L-37 -39L-10 -29 M38 -7L37 -39L10 -29',col);for(let z of [-1,1])circ(13*z,-9,2.3,i===1&&!j?a:d)}
+ else if(m==='chess'){if((i+j)%2)rect(-50,-50,100,100,mix(a,bg,.05*V))}
+ else if(m==='zig'){for(let y of [-50,0,50])path('M-50 '+(y+12)+'L0 '+(y-12)+'L50 '+(y+12),null,y?b:a,16*f)}
+ else{let ink=['letter','deer'].includes(m)?b:a;g.globalAlpha=.62;rect(-50,-50,50*f,100,ink);rect(-50,-50,100,50*f,ink);g.globalAlpha=1;if(m==='plaid')for(let z of [-32,29]){rect(z,-50,3,100,d);rect(-50,z,100,3,d)}}
+ })
+ if(m==='letter')text('A',169,250,208,a)
+ if(m==='deer')at(360,370,0,f,()=>{path('M0 260 L-106 220 L-47 70 L-67 -24 L0 -81 L67 -24 L47 70 L106 220Z',a);for(let sign of [-1,1]){g.save();g.scale(sign,1);path('M32 -36 Q120 -61 154 -32 Q106 18 32 -36',a);path('M26 -54 Q181 -150 133 -246 M77 -96 L58 -193 M138 -181 L198 -230',null,a,20);g.restore()}})
+ return c
+ }
+ if(['flag','treePalm','bouquet','swirl','hour','bird'].includes(m)){
+ at(360,360,offset*.04,f,()=>{
+ if(m==='hour'){g.rotate(V*.033);rad(4,k=>path('M0 0 L-360 -360H360Z',[a,b,d,bg][k]))}
+ if(m==='flag'){for(let i=-5;i<=5;i++)rect(i*90-25,-430,50,860,b);for(let z of [-1,1]){rect(z*320-128,-430,256,860,a);for(let i=0;i<8;i++)text('★',z*260,i*96-330,42,d)}}
+ if(m==='swirl')rad(12,()=>path('M0 0 Q280 -75 440 -350 Q200 -86 0 0',a))
+ if(m==='treePalm'){path('M-28 266 Q-5 -83 0 -131 Q20 -6 20 266',b);for(let i=-4;i<=4;i++)at(0,-130,i*.56,1.38,()=>palm(i%2?a:d,false))}
+ if(m==='bouquet'){for(let i=0;i<10;i++)at(0,0,i*.63,1.96,()=>branch(b));for(let i of [-1,1])at(110*i,10*i,i,2,()=>flower(i<0?a:d,9,2))}
+ if(m==='bird'){at(0,60,1.9,2.35,()=>palm(b,false));path('M-154 84 Q-230 -48 -130 -130 L-80 -220 L-65 -156 Q43 -145 80 0 L262 160 L68 88 Q-36 160 -154 84Z',a,d,4);circ(-113,-94,13,d);path('M-171 -108L-229 -84L-161 -58Z','#d37b35')}
+ })
+ return c
+ }
  if(['garden','leaf','border'].includes(m)){
  const margin=m==='border'?54:0
  if(margin)for(let z of [0,12,29,39]){g.lineWidth=12;g.strokeStyle=z===0||z===39?b:a;g.strokeRect(z+6,z+6,708-z*2,708-z*2)}
@@ -875,7 +961,7 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  let z=seed;rnd=()=>((z=Math.imul(z,1664525)+1013904223>>>0)/4294967296)
  at(x+dx,y+dy,r,spread,()=>{
  if(m==='leaf'){at(0,56,0,.98,()=>id===14?palm(a,false):branch(a));return}
- const rich=[5,15,18,38].includes(id)
+ const rich=[5,15,18,38,286,288,289,297,299,302,306,310,311].includes(id)
  at(-15,30,.7,rich?.89:.43,()=>branch(b))
  if(id===18||id===38){
  for(let u=0;u<5;u++)at(-40+u*19,-27+11*(u%3),u,.74,()=>blade(u%2?b:d,.66,4))
