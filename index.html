@@ -869,7 +869,7 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  if(m==='sketch'){
  for(let i=0;i<n;i++)for(let j=0;j<n;j++)at((i+.5)*S,(j+.5)*S,(i+j)*1.4,S/100*f,()=>{
  path('M-40 -7Q-29 43 32 25',null,b,5)
- rad(5,()=>path('M0 0C-30 -67 30 -67 0 0',a));circ(0,0,7,d)
+ for(let h=0;h<5;h++)at(0,0,h*tau/5,1,()=>path('M0 0C-30 -67 30 -67 0 0',a));circ(0,0,7,d)
  })
  }else for(let i=0;i<n;i++){
  const x=(i+.5)*S
