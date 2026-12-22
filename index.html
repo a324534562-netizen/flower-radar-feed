@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:auto;background:#f8f7f2;color:#183e37;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;padding:0 5% 48px;max-width:1540px}header,nav,section,footer,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer,.line{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid #d7dfd6}strong{font-size:21px;letter-spacing:2px}strong span{color:#b66043}h1{font:600 clamp(28px,4vw,43px)/1.25 Georgia,"Songti SC",serif;margin:30px 0 5px}p,small{color:#63746c;margin:0}button,select,input,a{font:inherit;color:inherit;border:1px solid #d4ded4;border-radius:9px;background:white;padding:9px 14px;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#326651}button[aria-pressed=true],.go{background:#195644;color:white;border-color:#195644}nav{margin:25px 0 15px}section{margin-bottom:24px}input{cursor:text;width:220px;min-width:0}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:21px}article{background:white;padding:12px;border-radius:16px;border:1px solid #e7e9e1;position:relative}article .art{display:grid;place-items:center;padding:0;width:100%;aspect-ratio:1;border:0;background:white}img{display:block;max-width:100%;object-fit:contain}article img{width:100%;height:100%;aspect-ratio:1}article .heart{position:absolute;right:13px;top:13px;padding:0;border-radius:100%;width:39px;height:39px;font-size:23px;color:#b54c3a}article .heart[aria-pressed=true]{background:#fff4ee;border-color:#e8ab96}h3{margin:8px 0 2px;font-size:18px}footer{border-top:1px solid #eee;margin-top:13px;padding-top:12px}footer a{border:0;padding:0;font-size:14px}footer button{padding:6px 12px}dialog{color:inherit;border:none;border-radius:16px;width:min(560px,94%);padding:20px}dialog::backdrop{background:#0d2522ab}dialog img{width:100%;height:52vh}#count{margin-left:auto}#status{font-size:14px}#note{font-size:13px;margin-top:24px}#grid:empty:after{content:'没有匹配的花型';padding:20px 0}button:disabled{opacity:.6}
 @media(max-width:600px){main{grid-template-columns:1fr 1fr;gap:9px}body{padding:0 3% 25px}article{padding:8px}h3{font-size:15px}button,select,input,a{padding:7px 9px;font-size:14px}article .heart{width:32px;height:32px;font-size:19px;right:7px;top:7px}footer{gap:5px}footer button,footer a{font-size:13px;padding:5px}input{width:145px}#count{margin-left:0}nav,section{gap:6px}small{font-size:11px}}
 </style>
-<header><strong><span>✽</span> 花型雷达</strong><button id="reload">↻ 检查更新</button></header>
+<header><strong><span>✽</span> 花型雷达</strong><button id="upgrade" hidden>有新版 · 刷新页面</button><button id="reload">↻ 检查更新</button></header>
 <h1 id="heading">每日选款</h1><p id="status" aria-live="polite">正在读取商品目录…</p>
 <div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><button id="newCN"></button><button id="newUS"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
 <style>
@@ -231,7 +231,33 @@ $('dates').onchange=e=>switchTo(e.target.value);$('kind').onchange=$('type').onc
 $('cnGo').onclick=()=>{switchTo('china');sync()}
 window.addEventListener('hashchange',()=>{switchTo(location.hash==='#china'?'china':'latest');sync()})
 window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
-$('reload').onclick=()=>{if(cnActive())switchTo('china');cnReport='正在检查更新…';cnSummary();sync()};$('close').onclick=()=>$('viewer').close();$('save').onclick=()=>like(viewerItem)
+const pageCode=document.currentScript.textContent
+const cleanURL=new URL(location.href)
+if(cleanURL.searchParams.has('_radar')){
+ cleanURL.searchParams.delete('_radar')
+ history.replaceState(history.state,'',cleanURL)
+}
+function freshURL(){
+ const url=new URL(location.href)
+ url.searchParams.set('_radar',Date.now())
+ return url
+}
+let lastCheck=0
+async function checkPage(force=false){
+ if(!/^https?:$/.test(location.protocol)||(!force&&Date.now()-lastCheck<60000))return
+ lastCheck=Date.now()
+ try{
+  const res=await fetch(freshURL(),{cache:'no-store'})
+  if(!res.ok)return
+  const source=(await res.text()).replace(/\r\n?/g,'\n')
+  if(source.includes('function simulate(tile)')&&source.includes('id="reload"'))
+   $('upgrade').hidden=source.includes(pageCode)
+ }catch{}
+}
+$('upgrade').onclick=()=>location.replace(freshURL())
+window.addEventListener('pageshow',()=>checkPage())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkPage()})
+$('reload').onclick=()=>{checkPage(true);if(cnActive())switchTo('china');cnReport='正在检查更新…';cnSummary();sync()};$('close').onclick=()=>$('viewer').close();$('save').onclick=()=>like(viewerItem)
 
 let data={mine:[],samples:{}}
 try{data=JSON.parse(localStorage.getItem('staffStudio1'))||data}catch{}
