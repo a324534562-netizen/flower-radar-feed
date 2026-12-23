@@ -65,6 +65,8 @@
 <p><button id=redo class=on>微调排布</button> <button id=undoLayout>上一组</button><small id=feedback role=status></small><canvas id=near width=400 height=128 style="width:100%;margin-top:8px;border-radius:8px"></canvas></p>
 </aside>
 <section><div hidden id=zoomBox><button id=hideZoom>返回三款</button><div class=pair id=compare></div></div><h3>03　设计平稿 · 点选后可放大看细节</h3><div id=options></div>
+<div class=row><small id=repeatInfo role=status></small><button hidden id=repeatCheck>查看 / 收起 3×3 拼接</button></div>
+<div hidden id=repeatView><canvas id=repeatCanvas width=1800 height=1800 style="width:100%;display:block"></canvas><small>九宫格只用于检查接缝。排版请下载单个花回，按所需实物尺寸先试印。</small></div>
 <div class=row><h3 style="margin-right:auto" id=mockLabel>04　通用版型模拟</h3><select id=shape><option>拉点椅垫</option><option>蒲团</option><option>圆坐垫</option><option>平面海绵方垫</option></select>
 <label>花型大小 <input type=range id=scaleN min=55 max=230 value=100></label></div>
 <canvas width=900 height=420 id=proofView></canvas>
@@ -295,7 +297,7 @@ $('uploadFile').onchange=async e=>{
  data.mine.unshift(r);persist();switchTo('mine');choose(r)
  }catch(err){alert('请使用 JPG、PNG 或 WebP 图片。')}
 }
-function setCustom(uri){let r=active,t=epoch,im=new Image;im.onload=()=>{if(active!==r||epoch!==t)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'};im.src=uri}
+function setCustom(uri){let r=active,t=epoch,im=new Image;im.onload=()=>{if(active!==r||epoch!==t)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);loopStatus(false);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'};im.src=uri}
 function readStructure(im){
  const ctx=paper(96).getContext('2d',{willReadFrequently:true})
  ctx.drawImage(im,im.width*.26,im.height*.29,im.width*.48,im.height*.42,0,0,96,96)
@@ -463,7 +465,7 @@ function flatPrint(g,c,v){
  const n=model.study.n
  const paths=model.paths||(model.paths=contours())
  g.fillStyle=colors[0];g.fillRect(0,0,720,720)
- const count=isSingle()?1:Math.max(1,Math.round(+$('density').value/2)),s=720/count
+ const count=1,s=720
  for(let y=0;y<count;y++)for(let x=0;x<count;x++){
  g.save();g.translate(x*s,y*s);g.scale(s/n,s/n)
  const aspect=model.cropAspect||1,wx=Math.min(1,aspect),hy=Math.min(1,1/aspect)
@@ -548,7 +550,97 @@ function toned(){
  }
  ctx.putImageData(im,0,0);model.tint={canvas,key};return canvas
 }
+function patchPeriod(){
+ const n=+$('density').value
+ return model.recipe==='quilt'&&!isSingle()&&n>=6&&n%2===0?2:1
+}
+function repeatingPatch(c,choice,unit){
+ const g=c.getContext('2d'),[bg,a,b,d]=colors,n=+$('density').value/patchPeriod()
+ const times=unit?1:patchPeriod(),s=c.width/(times*n),f=[1,.88,1.08][choice]
+ const table=[2,0,1,3,1,0,1,0,2],ink=[bg,a,b,d]
+ const edge=i=>Math.round(i*s)
+ for(let j=0;j<n*times;j++)for(let i=0;i<n*times;i++){
+ const x=i%n,y=j%n,h=(x+y*3+offset)%9
+ const k=n===3?table[h]:(3*x+y+Math.floor(y/2)+offset)%4
+ const tone=ink[k],line=k===0?a:bg
+ g.save();g.translate(edge(i),edge(j));g.scale((edge(i+1)-edge(i))/100,(edge(j+1)-edge(j))/100)
+ g.fillStyle=tone;g.fillRect(0,0,100,100)
+ if(model.num===17||(x+y)%3===0&&!(n===3&&k===3)){
+ g.fillStyle=line;g.globalAlpha=.57
+ for(let u=5;u<100;u+=15){
+ g.fillRect(u,0,3.6*f,100)
+ if(model.num===17||x%2===0)g.fillRect(0,u,100,3.6*f)
+ }
+ }else{
+ g.fillStyle=line
+ for(let u of [17,50,83])for(let v of [17,50,83]){
+ g.save();g.translate(u,v);g.scale(f,f)
+ for(let l=0;l<7;l++){g.rotate(2*Math.PI/7);g.beginPath();g.ellipse(0,-5,2.3,4.9,0,0,Math.PI*2);g.fill()}
+ g.fillStyle=colors[3];g.beginPath();g.arc(0,0,2.4,0,Math.PI*2);g.fill();g.restore()
+ }
+ }
+ g.globalAlpha=1;g.strokeStyle='#988b7c';g.lineWidth=1.2;g.strokeRect(.6,.6,98.8,98.8)
+ g.strokeStyle='#fff4df';g.lineWidth=.65;g.setLineDash([3,2]);g.strokeRect(2,2,96,96)
+ g.restore()
+ }
+ return c
+}
+// Compare each opposite edge against its adjacent pixels. Do not blend or mirror failed seams.
+function edgeOK(c){
+ const n=c.width,g=c.getContext('2d')
+ if(n!==c.height||n<12)return false
+ for(let axis=0;axis<2;axis++){
+ const side=x=>axis?g.getImageData(x,0,3,n).data:g.getImageData(0,x,n,3).data
+ const a=side(0),b=side(n-3),step=axis?4:4*n
+ let sum=0,near=0,bad=0,run=0
+ for(let i=0;i<n;i++){
+ let k=i*(axis?12:4),delta=0,local=0
+ for(let h=0;h<3;h++,k++){
+ delta+=Math.abs(a[k]-b[k+step*2])
+ local+=(Math.abs(a[k]-a[k+step])+Math.abs(b[k+step]-b[k+step*2]))*.5
+ }
+ sum+=delta;near+=local
+ if(delta>local*3+60){bad++;if(++run>Math.max(3,n/180))return false}else run=0
+ }
+ if(bad>n*.015||sum>near*1.85+4*n)return false
+ }
+ return true
+}
+const wrappedTiles=new WeakSet()
+let loopOK=false
+function allowLoop(tile){
+ if(isSingle()||custom||!model.draw||model.solo||model.single||!model.matched||model.kind==='按图提取')return false
+ if(model.recipe==='quilt'||wrappedTiles.has(tile))return true
+ if(['garden','leaf','leaves','plaid','dots'].includes(model.recipe))return true
+ if(!model.recipe&&['细条纹','多色条纹','方格'].includes(model.kind))return true
+ if(model.recipe==='collection23'&&model.num===8)return true
+ if(['stripe','bands','pin','check','dash','rings','dot','lattice','star'].includes(model.recipe))return true
+ if(model.collection23&&[2,3,4,6,7,8,9,11,13,16,17,21,23,39].includes(model.num))return true
+ return edgeOK(tile)&&edgeOK(surface(variant,2400))
+}
+function loopStatus(ok){
+ loopOK=ok
+ $('repeatView').hidden=true
+ $('scaleN').disabled=!ok&&!isSingle()
+ $('repeatCheck').hidden=!ok; $('repeatCheck').style.display=ok?'':'none'
+ $('flat').textContent=ok?'下载单个花回 PNG':'下载整幅平稿'
+ $('repeatInfo').textContent=ok?((model.recipe==='quilt'?('每花回 '+(+$('density').value/patchPeriod())+' × '+(+$('density').value/patchPeriod())+' 格 · '):'')+'2400 × 2400 像素 · 水平和垂直等比平铺，间距 0。请先看拼接预览。'):isSingle()?'独版 · 整幅输出，不接版。':'未确认完整花回 · 仅整幅输出，不接版。'
+ $('mockLabel').textContent='04　'+letter()+'款 · '+(ok?'连版':isSingle()?'独版居中':'整幅')+'模拟'
+}
+function printUnit(){
+ return model.recipe==='quilt'?repeatingPatch(paper(2400),variant,true):surface(variant,2400)
+}
+$('repeatCheck').onclick=()=>{
+ if(!loopOK)return
+ let panel=$('repeatView');panel.hidden=!panel.hidden
+ if(panel.hidden)return
+ const tile=printUnit(),g=$('repeatCanvas').getContext('2d')
+ g.imageSmoothingQuality='high'
+ for(let x=0;x<3;x++)for(let y=0;y<3;y++)g.drawImage(tile,x*600,y*600,600,600)
+ panel.scrollIntoView({block:'nearest'})
+}
 function surface(choice,N=720){
+ if(model.draw&&!isSingle()&&model.recipe==='quilt'&&!model.solo)return repeatingPatch(paper(N),choice,false)
  if(model.draw){
  const c=paper(N),g=c.getContext('2d')
  g.scale(N/720,N/720)
@@ -559,7 +651,7 @@ function surface(choice,N=720){
  }
  const c=paper(N),g=c.getContext('2d'),src=toned(),n=src.width
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
- if(isSingle()){
+ {
  const ring=model.ring,scale=[1,.92,.97][choice]*(1-.014*(offset%4))
  g.fillStyle=ring?'#47312b':colors[0];g.fillRect(0,0,N,N)
  g.translate(N/2,N/2);g.scale(scale,scale)
@@ -568,29 +660,6 @@ function surface(choice,N=720){
  g.drawImage(src,-N/2,-N/2,N,N)
  return c
  }
- const m=Math.min(10,Math.max(1,Math.round(+$('density').value/model.count))),step=N/m
- const margin=[.015,.045,.08][choice],crop=n*margin
- // Feather the edges using neighbouring pixels from the same motif.
- const side=Math.max(64,Math.round(n-2*crop)),unit=paper(side),u=unit.getContext('2d')
- u.drawImage(src,crop,crop,n-2*crop,n-2*crop,0,0,side,side)
- const im=u.getImageData(0,0,side,side),p=im.data,band=Math.ceil(side*.055)
- function join(a,b,k){
- for(let h=0;h<3;h++){const delta=(p[b+h]-p[a+h])*k;p[a+h]+=delta;p[b+h]-=delta}
- }
- for(let i=0;i<side;i++)for(let j=0;j<band;j++){
- let k=.25*(1+Math.cos(Math.PI*j/band))
- join(4*(i*side+j),4*(i*side+side-1-j),k)
- join(4*(j*side+i),4*((side-1-j)*side+i),k)
- }
- u.putImageData(im,0,0)
- const phase=offset%5*.2
- for(let j=-1;j<m;j++)for(let i=-2;i<m;i++){
- let dx=(i+phase+(choice===1&&j%2?.5:0))*step,dy=(j+phase)*step
- g.save();g.translate(dx+step/2,dy+step/2)
- if(choice===2&&(i+j)%2)g.rotate(Math.PI)
- g.drawImage(unit,-step/2,-step/2,step+.5,step+.5);g.restore()
- }
- return c
 }
 async function readFace(r,url,saved){
  const token=model.loading={}
@@ -1015,7 +1084,7 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  const z=(i+j*2)%6,t=(i+j)%2?a:'#c04368'
  if(z===0)golf(t)
  if(z===1){circ(0,0,34,t);for(let h=-3;h<=3;h++)for(let u=-3;u<=3;u++)if(h*h+u*u<10)circ(h*9,u*9,2.7,bg)}
- if(z===2)at(0,42,.26,.69,()=>branch(cream))
+ if(z===2)at(0,42,.26,.58,()=>branch(cream))
  if(z===3){g.font='italic bold 35px Georgia';g.textAlign='center';g.strokeStyle=t;g.lineWidth=5;g.strokeText('golf',0,10);g.fillStyle=cream;g.fillText('golf',0,10)}
  if(z===4){path('M-10 42Q0 9 0 -16',null,t,6);for(let h=-3;h<=3;h++)at(0,-14,h*.76,.72,()=>path('M0 0Q-19 -44 12 -51Q9 -22 0 0',t))}
  if(z===5)path('M0 34C-78 -26 -19 -53 0 -21C18 -55 78 -21 0 34',t)
@@ -1321,6 +1390,7 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  circ(0,0,12,'#ba722c')
  for(let i=0;i<48;i++)circ(Math.cos(i*2.4)*Math.sqrt(i)*1.64,Math.sin(i*2.4)*Math.sqrt(i)*1.64,1.5,i%3?'#ffe98a':'#74351c')}
  function field(n,fn){
+ wrappedTiles.add(c)
  const step=720/n
  for(let layer=0;layer<2;layer++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
  let id=i+j*n,state=(id+1)*9847+offset*991+layer*713+V*173
@@ -1523,6 +1593,7 @@ function textile(v,kind,rnd,c,g,ratio,choice=0){
  else{for(let t=0;t<4;t++){g.rotate(tau/4);path('M-33 -34 C-31 -6 -9 -6 -9 -25 Q-15 -44 0 -55 Q15 -44 9 -25 C9 -6 31 -6 33 -34',null,a,6)}circ(0,0,6,b)}})
  return cloth()}
  let count=legacy?(greg?[3,4,2,3]:['热带叶','花卉','枝叶'].includes(kind)?[3,4,2,3]:[4,5,3,4])[v]+inc:repeats(v),S=720/count
+ wrappedTiles.add(c)
  let motifs=[]
  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
  let x=(i+.38+(j%2?.48:0)+(rnd()-.5)*.4)*S,y=(j+.45+(rnd()-.5)*.34)*S
@@ -1689,7 +1760,7 @@ function simulate(tile){
  }
  let n=2,w=900*n,h=420*n,layer=paper(w,h),ctx=layer.getContext('2d'),img=ctx.createImageData(w,h),a=img.data
  let src=tile.getContext('2d').getImageData(0,0,720,720).data,rep=93/+$('scaleN').value
- const single=isSingle(),zoom=35900/+$('scaleN').value
+ const single=!loopOK,zoom=35900/(isSingle()||loopOK?+$('scaleN').value:100)
  function sample(index,u,v,light){
  if(single){
  const ix=Math.floor(360+u*zoom),iy=Math.floor(360+v*zoom)
@@ -1799,8 +1870,8 @@ $('hideZoom').onclick=()=>{$('zoomBox').hidden=true}
 function selectDraft(v){$('resetMsg').textContent='';$('zoomBox').hidden=true;
  variant=v;custom=null;$('proof').value=''
  ;[...$('options').children].forEach((el,i)=>el.classList.toggle('active',i===v))
- $('mockLabel').textContent='04　'+letter()+'款 · '+(isSingle()?'独版居中':'连版')+'模拟'
- $('notes').value='创作独立家纺平面印花。参考方向：'+$('analysisText').textContent+' 方案：'+labelV()+'，四色参考 '+colors.join('、')+'。保持原主题、配色和疏密，独立绘制轮廓和细节，无文字，无商标，不沿用商品构图。'+(isSingle()?'独版构图，中心图案与外框完整，仅出现一次。':'四边可拼接。')
+ loopStatus(allowLoop(drafts[v]))
+ $('notes').value='创作独立家纺平面印花。参考方向：'+$('analysisText').textContent+' 方案：'+labelV()+'，四色参考 '+colors.join('、')+'。保持原主题、配色和疏密，独立绘制轮廓和细节，无文字，无商标，不沿用商品构图。'+(loopOK?'检查四边衔接。':'仅整幅，不接版。')
  simulate(drafts[v]);status51();$('done').textContent=''
 }
 function labelV(){return variantName(variant)}
@@ -1811,6 +1882,7 @@ function status51(){
  $('near').getContext('2d').drawImage(drafts[variant],0,180,720,230,0,0,400,128)
 }
 function lockTools(flag){
+ if(flag){loopOK=false;$('repeatCheck').hidden=$('repeatView').hidden=true;$('repeatInfo').textContent=''}
  for(let id of ['layoutMode','sheet','flat','confirmSample','product','zoom','redo','undoLayout','density','scaleN','shape','proof','colorFile','copyIdea','refReset'])$(id).disabled=flag
  for(let e of $('inks').querySelectorAll('input'))e.disabled=flag
 }
@@ -1828,11 +1900,11 @@ $('undoLayout').onclick=()=>{if(offset){offset--;rebuild()}}; $('direction').onc
 for(let event of ['input','change','click'])$('pick').addEventListener(event,()=>{$('resetMsg').textContent=''},true)
 $('scaleN').oninput=$('shape').onchange=()=>simulate(custom||drafts[variant])
 $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('notes').value);alert('已复制')}catch{$('notes').select();alert('请按 Ctrl+C 复制')}}
-$('proof').onchange=async()=>{let f=$('proof').files[0],r=active,t=epoch;if(!f)return;let im=await createImageBitmap(f);if(active!==r||epoch!==t)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'}
+$('proof').onchange=async()=>{let f=$('proof').files[0],r=active,t=epoch;if(!f)return;let im=await createImageBitmap(f);if(active!==r||epoch!==t)return;custom=paper(720);custom.getContext('2d').drawImage(im,0,0,720,720);loopStatus(false);simulate(custom);$('mockLabel').textContent='04　自带稿 · 方形适配预览'}
 function filename(){return active.id+'-'+letter()}
 $('flat').onclick=()=>{
- const c=custom||(model.face?surface(variant,2400):drafts[variant])
- c.toBlob(b=>{let url=URL.createObjectURL(b);dl(url,filename()+'-'+(isSingle()?'独版':'连版')+'-'+c.width+'.png');setTimeout(()=>URL.revokeObjectURL(url),60000)})
+ const c=loopOK?printUnit():custom||(model.face?surface(variant,2400):drafts[variant])
+ c.toBlob(b=>{let url=URL.createObjectURL(b);dl(url,filename()+'-'+(loopOK?'单个花回':isSingle()?'独版':'整幅未接版')+'-'+c.width+'.png');setTimeout(()=>URL.revokeObjectURL(url),60000)})
 }
 $('product').onclick=()=>dl($('proofView').toDataURL(),filename()+'-模拟.png')
 $('sheet').onclick=()=>{
