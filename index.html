@@ -2,10 +2,10 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f8f7f2;color:#183e37;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;padding:0 5% 48px;max-width:1540px}header,nav,section,footer,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer,.line{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid #d7dfd6}strong{font-size:21px;letter-spacing:2px}strong span{color:#b66043}h1{font:600 clamp(28px,4vw,43px)/1.25 Georgia,"Songti SC",serif;margin:30px 0 5px}p,small{color:#63746c;margin:0}button,select,input,a{font:inherit;color:inherit;border:1px solid #d4ded4;border-radius:9px;background:white;padding:9px 14px;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#326651}button[aria-pressed=true],.go{background:#195644;color:white;border-color:#195644}nav{margin:25px 0 15px}section{margin-bottom:24px}input{cursor:text;width:220px;min-width:0}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:21px}article{background:white;padding:12px;border-radius:16px;border:1px solid #e7e9e1;position:relative}article .art{display:grid;place-items:center;padding:0;width:100%;aspect-ratio:1;border:0;background:white}img{display:block;max-width:100%;object-fit:contain}article img{width:100%;height:100%;aspect-ratio:1}article .heart{position:absolute;right:13px;top:13px;padding:0;border-radius:100%;width:39px;height:39px;font-size:23px;color:#b54c3a}article .heart[aria-pressed=true]{background:#fff4ee;border-color:#e8ab96}h3{margin:8px 0 2px;font-size:18px}footer{border-top:1px solid #eee;margin-top:13px;padding-top:12px}footer a{border:0;padding:0;font-size:14px}footer button{padding:6px 12px}dialog{color:inherit;border:none;border-radius:16px;width:min(560px,94%);padding:20px}dialog::backdrop{background:#0d2522ab}dialog img{width:100%;height:52vh}#count{margin-left:auto}#status{font-size:14px}#note{font-size:13px;margin-top:24px}#grid:empty:after{content:'没有匹配的花型';padding:20px 0}button:disabled{opacity:.6}
 @media(max-width:600px){main{grid-template-columns:1fr 1fr;gap:9px}body{padding:0 3% 25px}article{padding:8px}h3{font-size:15px}button,select,input,a{padding:7px 9px;font-size:14px}article .heart{width:32px;height:32px;font-size:19px;right:7px;top:7px}footer{gap:5px}footer button,footer a{font-size:13px;padding:5px}input{width:145px}#count{margin-left:0}nav,section{gap:6px}small{font-size:11px}}
-</style>
+.discard{position:absolute;top:10px;left:10px;padding:6px 11px;background:#fffffff2;color:#854837;border:1px solid #e1d7ce;border-radius:18px;font-size:14px}.discard:hover{background:#fcece6;color:#853c29}</style>
 <header><strong><span>✽</span> 花型雷达</strong><button id="upgrade" hidden>有新版 · 刷新页面</button><button id="reload">↻ 检查更新 · 12.23 修订版</button></header>
 <h1 id="heading">每日选款</h1><p id="status" aria-live="polite">正在读取商品目录…</p>
-<div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><button id="newCN"></button><button id="newUS"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
+<div id="cnSummary" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0"><button id="cnGo" class="on"></button><button id="newCN"></button><button id="newUS"></button><small role="status" id="cnCheck"></small></div><nav><button id="china">中国市场</button><button id="latest">最新一期</button><button id="all">全部花型</button><button id="stars">我的收藏</button><button id="rejected">已淘汰</button><button id="samples">待打样</button><button id="mine">我的花型</button><button id="importBtn" class="on">＋ 自定义花型</button><input hidden id="uploadFile" type="file" accept="image/jpeg,image/png,image/webp"><select id="dates" aria-label="历史日报"></select></nav>
 <style>
 #cnImport,#cnBox{padding:16px;background:#eaf0e8;border:1px solid #ceddcf;border-radius:16px;margin-bottom:15px}
 #cnImport section,#cnBox section{margin:9px 0}#cnImport input,#cnImport select,#cnBox input,#cnBox select{max-width:100%;min-width:0}#cnImport input[type=url]{flex:1;min-width:145px}#cnImport summary{cursor:pointer;font-weight:bold}#cnBox a{background:white}#cnImport small,#cnBox small{display:block}
@@ -176,6 +176,19 @@ function photo(r,large=false){
  const im=make('img');im.alt=r.kind+' · '+r.product;im.loading=large?'eager':'lazy';im.referrerPolicy='no-referrer'
  im.onerror=()=>{im.replaceWith(make('small','图片暂未加载，请点查看原商品'))};im.src=r.photo;return im
 }
+const rejectKey='radarStaffRejected'
+function savedRejected(){
+ try{return new Set(JSON.parse(localStorage.getItem(rejectKey)||'[]'))}catch{return new Set()}
+}
+let rejected=savedRejected()
+window.addEventListener('storage',e=>{if(e.key===rejectKey){rejected=savedRejected();render()}})
+function moveCard(link,restore){
+ const next=savedRejected()
+ if(restore)next.delete(link);else next.add(link)
+ try{localStorage.setItem(rejectKey,JSON.stringify([...next]))}
+ catch{alert('浏览器未能保存，本次操作未生效。');return}
+ rejected=next;render()
+}
 function like(r){if(stars.has(r.link))stars.delete(r.link);else stars.add(r.link)
  try{localStorage.setItem('radarStaffLikes',JSON.stringify([...stars]))}catch{$('note').textContent='浏览器未允许保存，收藏仅本次有效。'}
  render();$('save').textContent=stars.has(r.link)?'♥ 已收藏':'♡ 收藏此款'}
@@ -192,14 +205,18 @@ function render(){
  $('newCN').textContent=latest.day+' · 中国 '+cnNew+' 款'
  $('newUS').textContent=latest.day+' · 国外 '+(latest.rows.length-cnNew)+' 款'
  let list=mode==='newCN'||mode==='newUS'?latest.rows.filter(x=>!!x.cn===(mode==='newCN')):cnActive()?all.filter(r=>r.cn&&(!$('cnFilter').value||r.brand===$('cnFilter').value)).sort((a,b)=>b.date.localeCompare(a.date)||Number(a.brand==='宜家中国')-Number(b.brand==='宜家中国')):mode==='mine'?data.mine:mode==='samples'?all.filter(r=>data.samples[r.link]):mode==='latest'?latest.rows:mode==='all'?all:mode==='stars'?all.filter(r=>stars.has(r.link)):all.filter(r=>r.date===mode)
- $('heading').textContent=mode==='mine'?'我的花型':mode==='samples'?'待打样':mode==='stars'?'我的收藏':mode==='all'?'全部花型':(mode==='latest'?latest.day:mode)+' 选款'
+ const removed=all.filter(r=>rejected.has(r.link))
+ $('rejected').textContent='已淘汰 · '+removed.length
+ list=mode==='rejected'?removed:list.filter(r=>!rejected.has(r.link))
+ $('heading').textContent=mode==='rejected'?'已淘汰':mode==='mine'?'我的花型':mode==='samples'?'待打样':mode==='stars'?'我的收藏':mode==='all'?'全部花型':(mode==='latest'?latest.day:mode)+' 选款'
  $('status').textContent=(offline?'连接失败，显示本机缓存。':'')+'最新收录 '+latest.day+' · '+latest.rows.length+' 款　累计 '+days.length+' 期 / '+all.length+' 款'
- for(let id of ['newCN','newUS','china','all','latest','stars','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
+ for(let id of ['newCN','newUS','china','all','latest','stars','rejected','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
  if(cnActive()){
  $('heading').textContent='中国市场'
  $('status').textContent='中国选款参考 · '+list.length+' 款（含本机收录）'+(offline?' · 日报连接中或使用缓存':'')
  }
  if(mode==='newCN'||mode==='newUS')$('heading').textContent=$(mode).textContent
+ if(mode==='rejected')$('status').textContent='只在当前浏览器隐藏。恢复后回到原列表，收藏和待打样记录保留。'
  $('dates').value=mode.startsWith('20')?mode:''
  list=list.filter(r=>(!$('type').value||$('type').value===r.product)&&(!$('kind').value||$('kind').value===r.kind)&&[r.product,r.kind,r.brand,r.code,r.link,r.date].join(' ').toLowerCase().includes(q))
  $('count').textContent=list.length+' 款'
@@ -209,8 +226,12 @@ function render(){
  h.setAttribute('aria-label','收藏 '+r.code);h.setAttribute('aria-pressed',String(stars.has(r.link)));h.onclick=()=>like(r)
  art.append(photo(r));art.onclick=open.onclick=()=>show(r);l.href=r.link;l.target='_blank';l.rel='noopener noreferrer';if(!r.manual)f.append(l);else l.remove()
  const pick=make('button',data.samples[r.link]?'继续开款':'选中开款','on');pick.onclick=()=>choose(r);f.append(open,pick)
- a.append(art,h,make('h3',(studies22[r.link.split('/').filter(Boolean).pop()]?.label||r.kind)+' · '+r.product),make('small',r.brand+'　'+r.code),f);frag.append(a)
+ const restore=mode==='rejected',action=make('button',restore?'恢复':'淘汰','discard')
+ action.onclick=()=>moveCard(r.link,restore)
+ action.title=restore?'恢复到原列表':'从本机列表隐藏，可在已淘汰中恢复'
+ a.append(art,h,action,make('h3',(studies22[r.link.split('/').filter(Boolean).pop()]?.label||r.kind)+' · '+r.product),make('small',r.brand+'　'+r.code),f);frag.append(a)
  }
+ if(mode==='rejected'&&!list.length)frag.append(make('p',removed.length?'当前筛选无匹配款。':'还没有淘汰的花型。'))
  if(cnActive()&&!list.length)frag.append(make('p','当前筛选暂无收录。可在上方搜索商品，再点「＋ 收录国内商品并开款」。'))
  $('grid').replaceChildren(frag)
 }
@@ -226,7 +247,7 @@ async function sync(){
 function switchTo(v){if(v==='china')$('cnImport').open=true;mode=v||'latest';if(cnActive())$('cnFilter').value='';
  if(cnActive()||location.hash==='#china')history.replaceState(null,'',location.pathname+location.search+(cnActive()?'#china':''))
  $('query').value=$('type').value=$('kind').value='';render()}
-for(let k of ['newCN','newUS','china','latest','all','stars','samples','mine'])$(k).onclick=()=>switchTo(k)
+for(let k of ['newCN','newUS','china','latest','all','stars','rejected','samples','mine'])$(k).onclick=()=>switchTo(k)
 $('dates').onchange=e=>switchTo(e.target.value);$('kind').onchange=$('type').onchange=$('query').oninput=render
 $('cnGo').onclick=()=>{switchTo('china');sync()}
 window.addEventListener('hashchange',()=>{switchTo(location.hash==='#china'?'china':'latest');sync()})
