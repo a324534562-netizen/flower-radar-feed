@@ -1,8 +1,11 @@
 import json,datetime as dt,re,subprocess,os,concurrent.futures as cf
 from pathlib import Path
 today=dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
-day=str(today+dt.timedelta(days=int(os.getenv('OFFSET','1'))))
+
 feed=json.load(open('feed.json'))
+# Always fill the current Beijing issue before preparing tomorrow.
+offset=int(os.getenv('OFFSET',str(int(any(x['day']==str(today) for x in feed)))))
+day=str(today+dt.timedelta(days=offset))
 china=json.load(open('china.json'))
 if any(x['day']==day for x in feed):
  print(day,'already prepared');quit()
@@ -18,13 +21,13 @@ def keys(r):
 seen={'62313228216.html', '10000048620110.html', '1601409213822.html', '1602019460010.html', '1602015186529.html'}
 for r in china+[r for x in feed for r in x['rows']]:seen.update(keys(r))
 def classify(s):
- for pat,k in [('paisley','佩斯利'),('mandala|medallion','团花'),('tropic|palm','热带叶'),('leaves|leaf|botanic|foliage','枝叶'),('flor|flower|blossom|daisy|rose|peony|bloom','花卉'),('strip[eiy]','多色条纹'),('gingham|plaid|checkered','方格'),('polka','波点'),('ikat|geometric|trellis|lattice|diamond','连环格')]:
+ for pat,k in [('snowflake|gingham|checker-board|check-please|quatrefoil|zig-zag|chevron|lines-dots|star[s-]|hearts|triangles','几何'),('paisley','佩斯利'),('mandala|medallion','团花'),('tropic|palm','热带叶'),('leaves|leaf|botanic|foliage','枝叶'),('flor|flower|blossom|daisy|rose|peony|bloom','花卉'),('strip[eiy]','多色条纹'),('gingham|plaid|checkered','方格'),('polka','波点'),('ikat|geometric|trellis|lattice|diamond','连环格')]:
   if re.search(pat,s.lower()):return k
 def source(t):
  try:
   if isinstance(t,int):
    for z in json.loads(get('https://pillowperfect.com/collections/all/products.json?limit=250&page='+str(t),'pj'+(str(t) if t>1 else '')))['products']:
-    h=z['handle'];k=classify(h+' '+z['body_html'][:420])
+    h=z['handle'];k=classify(h+' '+(z.get('body_html') or '')[:900])
     if not k or not z['images'] or not re.search('chair-cushion|seat-cushion|throw-pillow|floor-pillow|chaise-lounge',h):continue
     p=z['images'][0]['src'].replace('https://cdn.shopify.com/s/files/1/0338/8509/4023/','https://pillowperfect.com/cdn/shop/')
     if p.startswith('https://pillowperfect.com/cdn/shop/'):yield dict(link='https://pillowperfect.com/products/'+h,photo=p,product='椅垫' if 'chair-cushion' in h else '坐垫' if 'seat-cushion' in h else '躺椅垫' if 'chaise' in h else '蒲团' if 'floor-pillow' in h else '抱枕',kind=k)
@@ -32,11 +35,12 @@ def source(t):
 def valid(r):
  try:
   b=get(r['photo'])
-  return 3000<len(b)<1200000 and (b.startswith((b'\xff\xd8',b'\x89PNG')) or b[8:12]==b'WEBP')
+  return 3000<len(b)<4500000 and (b.startswith((b'\xff\xd8',b'\x89PNG')) or b[8:12]==b'WEBP')
  except Exception:return False
 from domestic import domestic
 out=domestic(get,day,seen,keys,valid)
-if len(out)!=20:raise SystemExit("Domestic batch incomplete")
+cn_count=len(out)
+print(day,'China',cn_count,'/20',flush=True)
 with cf.ThreadPoolExecutor(6) as pool:
  for group in [list(range(1,14))]:
   ready=[]
@@ -54,6 +58,7 @@ with cf.ThreadPoolExecutor(6) as pool:
    if len(ready)>=20:break
   print(day,group[0],len(ready),flush=True)
   out.extend(ready[:20])
-if len(out)!=40:raise SystemExit('Incomplete batch; retry without replacing history')
+if cn_count!=20 or len(out)-cn_count!=20:
+ raise SystemExit(f'::error::{day} incomplete: China {cn_count}/20, overseas {len(out)-cn_count}/20. Retain history and retry this issue.')
 feed.append(dict(day=day,rows=out))
 Path('feed.json').write_text(json.dumps(feed,ensure_ascii=False,separators=(',',':')))

@@ -7,7 +7,7 @@ on:
         default: false
         description: Test discovery without writing or deploying
   schedule:
-    - cron: '23 5,10,14,21,23 * * *'
+    - cron: '23 1,5,10,14,21,23 * * *'
 concurrency: daily-public
 jobs:
   check:
@@ -25,9 +25,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare next Beijing issue and retry missing morning issue
+      - name: Fill missing Beijing issue first, then prepare next issue
         run: |
-          if [ "$(date -u +%H)" -ge 16 ]; then export OFFSET=0; fi
+          # The selector checks the current Beijing issue before looking ahead.
           python3 select_daily.py
           if ! git diff --quiet feed.json; then
             git config user.name flower-radar

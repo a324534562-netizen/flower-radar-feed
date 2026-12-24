@@ -11,7 +11,10 @@ def domestic(get,day,seen,keys,valid):
   try:
    if brand=='1688':
     page=get('https://www.1688.com/chanpin/-'+term.encode('gbk').hex().upper()+'.html').decode()
-    for x in json.JSONDecoder().raw_decode(page.split('"itemListElement":',1)[1].lstrip())[0]:
+    items=re.search(r'"itemListElement"\s*:\s*\[',page)
+    if not items:
+     print(brand,term,'no public product list');return
+    for x in json.JSONDecoder().raw_decode(page[items.end()-1:])[0]:
      entry=x.get('item',{})
      if entry.get('@type')=='Product':yield entry['url'],entry['image'],entry['name']
    else:
@@ -21,14 +24,14 @@ def domestic(get,day,seen,keys,valid):
      pic=re.search(r'(?:data-ks-lazyload|data-src|src)="(?:https?:)?(//(?:img|gw)\.alicdn\.com/[^"]+)"',block)
      title=re.search(r'class="productTitle"[^>]*>(.*?)</p>',block,re.S)
      if m and pic and title:yield 'https://detail.tmall.com/item.htm?id='+m[1],'https:'+pic[1],re.sub('<[^>]+>','',title[1])
-  except Exception:print(brand,term,'no accessible catalog')
- terms='碎花椅垫 印花坐垫 花卉抱枕套 条纹椅垫 碎花坐垫 格子坐垫 田园椅垫 植物抱枕套 花卉坐垫 碎花抱枕套 格子椅垫 田园碎花坐垫 条纹坐垫 几何抱枕套 户外印花坐垫 碎花沙发垫 田园坐垫 植物坐垫'.split()
+  except Exception as e:print(brand,term,type(e).__name__,getattr(e,'returncode',''))
+ terms='碎花椅垫 印花坐垫 花卉抱枕套 条纹椅垫 碎花坐垫 格子坐垫 田园椅垫 植物抱枕套 花卉坐垫 碎花抱枕套 格子椅垫 田园碎花坐垫 条纹坐垫 几何抱枕套 户外印花坐垫 碎花沙发垫 田园坐垫 植物坐垫 碎花抱枕 印花抱枕 格子抱枕 靠垫套 抱枕套 沙发抱枕 棉麻抱枕 靠枕套 花朵抱枕 沙发靠垫 抱枕靠垫 椅垫 坐垫 餐椅垫 凳子垫 飘窗垫 沙发垫 椅子坐垫 办公室坐垫 椅子垫 餐椅坐垫 海绵坐垫 方形坐垫 椅子座垫'.split()
  start=(int(day[-2:])-22)*3%len(terms)
  terms=terms[start:]+terms[:start]
  choices={'天猫':[],'1688':[]}
  with cf.ThreadPoolExecutor(4) as pool:
   for j in range(0,len(terms),6):
-   tasks=[('天猫',t) for t in terms[j:j+3] if not j]+[('1688',t) for t in terms[j:j+6]]
+   tasks=[('天猫',t) for t in terms[j:j+2] if j<12]+[('1688',t) for t in terms[j:j+6]]
    for (brand,t),rows in zip(tasks,pool.map(lambda q:list(fetch(q)),tasks)):
     for l,p,h in rows:
      match=classify_cn(h)
@@ -37,6 +40,7 @@ def domestic(get,day,seen,keys,valid):
      if keys(r)&seen or h in seen:continue
      choices[brand].append(r);seen.update(keys(r)|{h})
    if len(choices['1688'])>=42:break
+   if j>=6 and not any(choices.values()):break
   result=[]
   for brand,options in choices.items():
    options.sort(key=lambda r:r['product'] not in ('坐垫','椅垫'))
