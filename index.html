@@ -2151,7 +2151,7 @@ function lockTools(flag){
 }
 function rebuild(){if(!model.face&&!model.prior)return;lockTools(false);epoch++;
  drafts=[0,1,2].map(swatch);$('options').replaceChildren()
- drafts.forEach((c,i)=>{let b=document.createElement('button'),t=(model.collection23||["dec24","dec25","dec26"].includes(model.recipe))?surface(i,960):paper(480);if(!model.collection23&&model.recipe!=="dec24"&&model.recipe!=="dec26")t.getContext('2d').drawImage(c,0,0,480,480);b.append(t,'ABCD'[i]+'　'+variantName(i));b.onclick=()=>selectDraft(i);$('options').append(b)})
+ drafts.forEach((c,i)=>{let b=document.createElement('button'),t=(model.collection23||["dec24","dec25","dec26"].includes(model.recipe))?surface(i,960):paper(480);if(!model.collection23&&!["dec24","dec25","dec26"].includes(model.recipe))t.getContext('2d').drawImage(c,0,0,480,480);b.append(t,'ABCD'[i]+'　'+variantName(i));b.onclick=()=>selectDraft(i);$('options').append(b)})
  selectDraft(variant)
 }
 function inks(){
