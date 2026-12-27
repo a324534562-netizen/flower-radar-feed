@@ -78,7 +78,7 @@ with cf.ThreadPoolExecutor(6) as pool:
      html_page=get(u)
      for block in html_page.decode('utf-8','replace').split('class="product-loop-title"')[:-1]:
       imgs=re.findall(r'<img data-src="//pillowperfect.com/cdn/shop/([^"]+)" alt="([^"]+)" class="img-responsive main',block)
-      slugs=re.findall(r'href="/products/([a-z0-9-]+)\\?view=quickview',block)
+      slugs=re.findall(r'href="/products/([a-z0-9-]+)\?view=quickview',block)
       if not imgs or not slugs:continue
       slug=slugs[-1]; image_path,alt=imgs[-1]
       if not re.search('chair-cushion|seat-cushion|throw-pillow|floor-pillow|chaise-lounge',slug):continue
