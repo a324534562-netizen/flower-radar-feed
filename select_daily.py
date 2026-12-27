@@ -21,7 +21,18 @@ def keys(r):
 seen={'62313228216.html', '10000048620110.html', '1601409213822.html', '1602019460010.html', '1602015186529.html'}
 for r in china+[r for x in feed for r in x['rows']]:seen.update(keys(r))
 def classify(s):
- for pat,k in [('snowflake|gingham|checker-board|check-please|quatrefoil|zig-zag|chevron|lines-dots|star[s-]|hearts|triangles','几何'),('paisley','佩斯利'),('mandala|medallion','团花'),('tropic|palm','热带叶'),('leaves|leaf|botanic|foliage','枝叶'),('flor|flower|blossom|daisy|rose|peony|bloom','花卉'),('strip[eiy]','多色条纹'),('gingham|plaid|checkered','方格'),('polka','波点'),('ikat|geometric|trellis|lattice|diamond','连环格')]:
+ # Broader, still product-pattern-specific vocabulary: do not reject a relevant
+ # home-textile item just because its pattern name is less common.
+ for pat,k in [
+  ('snowflake|gingham|checker-board|check-please|quatrefoil|zig-zag|chevron|lines-dots|star[s-]|hearts|triangles|argyle|herringbone','几何'),
+  ('paisley','佩斯利'),('mandala|medallion|damask|ornamental','团花'),
+  ('tropic|palm|tropical','热带叶'),
+  ('leaves|leaf|botanic|foliage|vine|scroll|garden','枝叶'),
+  ('flor|flower|blossom|daisy|rose|peony|bloom|sunflower|butterfly|bird','花卉'),
+  ('strip[eiy]','多色条纹'),('gingham|plaid|checkered|check-pattern','方格'),
+  ('polka|dot-pattern','波点'),
+  ('ikat|geometric|trellis|lattice|diamond|abstract|tribal','连环格')
+ ]:
   if re.search(pat,s.lower()):return k
 def source(t):
  try:
@@ -56,6 +67,31 @@ with cf.ThreadPoolExecutor(6) as pool:
     ready.extend(r for r,ok in zip(chunk,pool.map(valid,chunk)) if ok)
     if len(ready)>=20:break
    if len(ready)>=20:break
+  # The Shopify JSON endpoint can return only a small subset when its
+  # pagination or catalog response changes. Fall back to the same public
+  # best-selling collection pages used by the daily archive, then verify every
+  # image with valid() before accepting it.
+  if len(ready)<20:
+   for page in range(1,14):
+    try:
+     u='https://pillowperfect.com/collections/all?sort_by=best-selling' if page==1 else 'https://pillowperfect.com/collections/all?page='+str(page)+'&sort_by=best-selling'
+     html_page=get(u)
+     for block in html_page.decode('utf-8','replace').split('class="product-loop-title"')[:-1]:
+      imgs=re.findall(r'<img data-src="//pillowperfect.com/cdn/shop/([^"]+)" alt="([^"]+)" class="img-responsive main',block)
+      slugs=re.findall(r'href="/products/([a-z0-9-]+)\?view=quickview',block)
+      if not imgs or not slugs:continue
+      slug=slugs[-1]; image_path,alt=imgs[-1]
+      if not re.search('chair-cushion|seat-cushion|throw-pillow|floor-pillow|chaise-lounge',slug):continue
+      kind=classify(slug+' '+alt)
+      if not kind:continue
+      r=dict(link='https://pillowperfect.com/products/'+slug,photo='https://pillowperfect.com/cdn/shop/'+image_path,product='椅垫' if 'chair-cushion' in slug else '坐垫' if 'seat-cushion' in slug else '躺椅垫' if 'chaise' in slug else '蒲团' if 'floor-pillow' in slug else '抱枕',kind=kind)
+      if keys(r)&seen:continue
+      seen.update(keys(r))
+      if valid(r):ready.append(r)
+      if len(ready)>=20:break
+     if len(ready)>=20:break
+    except Exception as e:
+     print('collection fallback unavailable',page,type(e).__name__,flush=True)
   print(day,group[0],len(ready),flush=True)
   out.extend(ready[:20])
 if cn_count!=20 or len(out)-cn_count!=20:
