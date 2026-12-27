@@ -5,7 +5,7 @@ def classify_cn(title):
  kind=next((k for pat,k in [('条纹|条格','多色条纹'),('格子|方格|格纹|棋盘格','方格'),('波点','波点'),('团花|曼陀罗','团花'),('热带|龟背竹','热带叶'),('叶|植物','枝叶'),('碎花|花朵|花卉|小花|花草|牡丹|雏菊|郁金香|玫瑰|向日葵|山茶花','花卉'),('几何|菱形','连环格')] if re.search(pat,title)),None)
  if product and kind:return product,kind
 
-def domestic(get,day,seen,keys,valid):
+def domestic(get,day,seen,keys,valid,retry=False):
  def fetch(q):
   brand,term=q
   try:
@@ -26,6 +26,7 @@ def domestic(get,day,seen,keys,valid):
      if m and pic and title:yield 'https://detail.tmall.com/item.htm?id='+m[1],'https:'+pic[1],re.sub('<[^>]+>','',title[1])
   except Exception as e:print(brand,term,type(e).__name__,getattr(e,'returncode',''))
  terms='碎花椅垫 印花坐垫 花卉抱枕套 条纹椅垫 碎花坐垫 格子坐垫 田园椅垫 植物抱枕套 花卉坐垫 碎花抱枕套 格子椅垫 田园碎花坐垫 条纹坐垫 几何抱枕套 户外印花坐垫 碎花沙发垫 田园坐垫 植物坐垫 碎花抱枕 印花抱枕 格子抱枕 靠垫套 抱枕套 沙发抱枕 棉麻抱枕 靠枕套 花朵抱枕 沙发靠垫 抱枕靠垫 椅垫 坐垫 餐椅垫 凳子垫 飘窗垫 沙发垫 椅子坐垫 办公室坐垫 椅子垫 餐椅坐垫 海绵坐垫 方形坐垫 椅子座垫'.split()
+ if retry:terms='印花抱枕套 印花椅垫 户外椅垫 方形椅垫 复古抱枕套 棉麻靠垫套 花卉靠垫 田园沙发垫 餐椅坐垫套 美式抱枕套 纯棉椅垫 花布坐垫'.split()+terms
  start=(int(day[-2:])-22)*3%len(terms)
  terms=terms[start:]+terms[:start]
  choices={'天猫':[],'1688':[]}
@@ -40,7 +41,6 @@ def domestic(get,day,seen,keys,valid):
      if keys(r)&seen or h in seen:continue
      choices[brand].append(r);seen.update(keys(r)|{h})
    if len(choices['1688'])>=42:break
-   if j>=6 and not any(choices.values()):break
   result=[]
   for brand,options in choices.items():
    options.sort(key=lambda r:r['product'] not in ('坐垫','椅垫'))

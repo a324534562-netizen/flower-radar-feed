@@ -31,7 +31,7 @@ def classify(s):
   ('flor|flower|blossom|daisy|rose|peony|bloom|sunflower|butterfly|bird','花卉'),
   ('strip[eiy]','多色条纹'),('gingham|plaid|checkered|check-pattern','方格'),
   ('polka|dot-pattern','波点'),
-  ('ikat|geometric|trellis|lattice|diamond|abstract|tribal','连环格')
+  ('solid|woven|texture|linen|slub|velvet|chenille|tweed|boucle|jacquard','织纹'),('pumpkin|santa|christmas|holiday|crab|deer|fish|embroider|sequin|starfish|coral|octopus|owl|witch|turkey|halloween|festive|thanksgiving|nautical','主题纹样'),('ikat|geometric|trellis|lattice|diamond|abstract|tribal','连环格')
  ]:
   if re.search(pat,s.lower()):return k
 def source(t):
@@ -39,9 +39,9 @@ def source(t):
   if isinstance(t,int):
    for z in json.loads(get('https://pillowperfect.com/collections/all/products.json?limit=250&page='+str(t),'pj'+(str(t) if t>1 else '')))['products']:
     h=z['handle'];k=classify(h+' '+(z.get('body_html') or '')[:900])
-    if not k or not z['images'] or not re.search('chair-cushion|seat-cushion|throw-pillow|floor-pillow|chaise-lounge',h):continue
+    if not k or not z['images'] or not re.search('chair-cushion|seat-cushion|throw-pillow|lumbar-pillow|floor-pillow|bench-cushion|loveseat-cushion|rocking-chair-pad|seat-pad|chaise-lounge',h):continue
     p=z['images'][0]['src'].replace('https://cdn.shopify.com/s/files/1/0338/8509/4023/','https://pillowperfect.com/cdn/shop/')
-    if p.startswith('https://pillowperfect.com/cdn/shop/'):yield dict(link='https://pillowperfect.com/products/'+h,photo=p,product='椅垫' if 'chair-cushion' in h else '坐垫' if 'seat-cushion' in h else '躺椅垫' if 'chaise' in h else '蒲团' if 'floor-pillow' in h else '抱枕',kind=k)
+    if p.startswith('https://pillowperfect.com/cdn/shop/'):yield dict(link='https://pillowperfect.com/products/'+h,photo=p,product='长垫' if re.search('bench-cushion|loveseat-cushion',h) else '椅垫' if re.search('chair-cushion|rocking-chair-pad',h) else '坐垫' if re.search('seat-cushion|seat-pad',h) else '躺椅垫' if 'chaise' in h else '蒲团' if 'floor-pillow' in h else '抱枕',kind=k)
  except Exception:print('source unavailable',t)
 def valid(r):
  try:
@@ -49,7 +49,16 @@ def valid(r):
   return 3000<len(b)<4500000 and (b.startswith((b'\xff\xd8',b'\x89PNG')) or b[8:12]==b'WEBP')
  except Exception:return False
 from domestic import domestic
+history_keys=seen.copy()
 out=domestic(get,day,seen,keys,valid)
+if len(out)<20:
+ import time
+ print("Domestic shortfall, retrying with a different search order",flush=True)
+ time.sleep(5)
+ retry_seen=set().union(*(keys(r) for r in out))
+ # Keep historical exclusions, retry products whose image was unavailable.
+ retry_seen.update(history_keys)
+ out.extend(domestic(get,day,retry_seen,keys,valid,retry=True)[:20-len(out)])
 cn_count=len(out)
 print(day,'China',cn_count,'/20',flush=True)
 with cf.ThreadPoolExecutor(6) as pool:
@@ -81,10 +90,10 @@ with cf.ThreadPoolExecutor(6) as pool:
       slugs=re.findall(r'href="/products/([a-z0-9-]+)\?view=quickview',block)
       if not imgs or not slugs:continue
       slug=slugs[-1]; image_path,alt=imgs[-1]
-      if not re.search('chair-cushion|seat-cushion|throw-pillow|floor-pillow|chaise-lounge',slug):continue
+      if not re.search('chair-cushion|seat-cushion|throw-pillow|lumbar-pillow|floor-pillow|bench-cushion|loveseat-cushion|rocking-chair-pad|seat-pad|chaise-lounge',slug):continue
       kind=classify(slug+' '+alt)
       if not kind:continue
-      r=dict(link='https://pillowperfect.com/products/'+slug,photo='https://pillowperfect.com/cdn/shop/'+image_path,product='椅垫' if 'chair-cushion' in slug else '坐垫' if 'seat-cushion' in slug else '躺椅垫' if 'chaise' in slug else '蒲团' if 'floor-pillow' in slug else '抱枕',kind=kind)
+      r=dict(link='https://pillowperfect.com/products/'+slug,photo='https://pillowperfect.com/cdn/shop/'+image_path,product='长垫' if re.search('bench-cushion|loveseat-cushion',slug) else '椅垫' if re.search('chair-cushion|rocking-chair-pad',slug) else '坐垫' if re.search('seat-cushion|seat-pad',slug) else '躺椅垫' if 'chaise' in slug else '蒲团' if 'floor-pillow' in slug else '抱枕',kind=kind)
       if keys(r)&seen:continue
       seen.update(keys(r))
       if valid(r):ready.append(r)
