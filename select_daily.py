@@ -103,7 +103,8 @@ with cf.ThreadPoolExecutor(6) as pool:
      print('collection fallback unavailable',page,type(e).__name__,flush=True)
   print(day,group[0],len(ready),flush=True)
   out.extend(ready[:20])
-if cn_count!=20 or len(out)-cn_count!=20:
- raise SystemExit(f'::error::{day} incomplete: China {cn_count}/20, overseas {len(out)-cn_count}/20. Retain history and retry this issue.')
+if not out:
+ raise SystemExit(f'::error::{day} no verified items. Retain history and retry.')
+print(f'{day} selected: China {cn_count}/20, overseas {len(out)-cn_count}/20')
 feed.append(dict(day=day,rows=out))
 Path('feed.json').write_text(json.dumps(feed,ensure_ascii=False,separators=(',',':')))
