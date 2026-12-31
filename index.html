@@ -159,6 +159,16 @@ $('cnForm').onsubmit=async e=>{
 
 function options(id,prompt,items){const e=$(id),old=e.value;e.replaceChildren(new Option(prompt,''),...items.map(([t,v])=>new Option(t,v)));e.value=old;if(e.selectedIndex<0)e.selectedIndex=0}
 const foreignStores={"www.thepillowcollection.com": ["The Pillow Collection", "cdn.shopify.com", "/products/"], "www.hofdeco.com": ["Hofdeco", "cdn.shopify.com", "/products/"], "www.pillowdecor.com": ["Pillow Decor", "cdn.shopify.com", "/products/"], "www.mcgeeandco.com": ["McGee & Co.", "cdn.shopify.com", "/products/"], "www.loomdecor.com": ["Loom Decor", "cdn.shopify.com", "/products/"], "www.porterlanehome.com": ["Porter Lane Home", "cdn.shopify.com", "/products/"], "www.pillowpia.com": ["Pillowpia", "cdn.shopify.com", "/products/"], "www.purehomeandliving.com": ["Pure Home + Living", "cdn.shopify.com", "/products/"], "www.pillowsanddecor.com": ["Pillows and Decor", "cdn.shopify.com", "/products/"], "www.levtexhome.com": ["Levtex Home", "cdn.shopify.com", "/products/"], "www.linensandhutch.com": ["Linens & Hutch", "cdn.shopify.com", "/products/"], "www.lushdecor.com": ["Lush D\u00e9cor", "cdn.shopify.com", "/products/"], "www.annieselke.com": ["Annie Selke", "cdn.shopify.com", "/products/"], "www.kipandco.com.au": ["Kip&Co", "cdn.shopify.com", "/products/"], "www.townandcountryliving.com": ["Town & Country Living", "cdn.shopify.com", "/products/"], "www.bedthreads.com": ["Bed Threads", "cdn.shopify.com", "/products/"], "www.johnrobshaw.com": ["John Robshaw", "cdn.shopify.com", "/products/"], "www.blockshoptextiles.com": ["Block Shop Textiles", "cdn.shopify.com", "/products/"], "www.homemonde.in": ["Homemonde", "cdn.shopify.com", "/products/"], "www.indianselections.com": ["Indian Selections", "cdn.shopify.com", "/products/"], "www.etsy.com": ["Etsy", "i.etsystatic.com", "/listing/"], "www.wayfair.com": ["Wayfair", "assets.wfcdn.com", "/pdp/"], "www.walmart.com": ["Walmart", "i5.walmartimages.com", "/ip/"], "www.target.com": ["Target", "target.scene7.com", "/p/"], "www.amazon.com": ["Amazon", "m.media-amazon.com", "/dp/"], "www.potterybarn.com": ["Pottery Barn", "assets.pbimgs.com", "/products/"]} 
+function hasDraft(r){
+ return r.date<'2026-12-31'||!!profile(r).matched
+}
+function latestReady(){
+ for(const issue of days){
+  const rows=issue.rows.filter(hasDraft)
+  if(rows.length)return {...issue,rows}
+ }
+ return {day:'暂无已开款日报',rows:[]}
+}
 function install(d){
  if(!Array.isArray(d)||!d.length)throw Error()
  let today=new Date(Date.now()+28800000).toISOString().slice(0,10);let next=d.filter(x=>x.day<=today).map(x=>{if(!/^20\d\d-\d\d-\d\d$/.test(x.day))throw Error()
@@ -176,7 +186,8 @@ function install(d){
  if(!/^https:\/\/(www\.alibaba\.com|pillowperfect\.com|www\.ikea\.(com|cn))\//.test(r.link)||!/^https:\/\/(s\.alicdn\.com|pillowperfect\.com|www\.ikea\.com|file\.app\.ikea\.cn)\//.test(r.photo))throw Error()
  return {...r,kind:referenceKind(r),date:x.day,code:x.day.slice(5)+' · '+String(i+1).padStart(2,'0'),cn:/^https:\/\/www\.(ikea\.cn|alibaba\.com)\//.test(r.link),brand:r.link.startsWith('https://www.alibaba.com/')?'阿里巴巴国际站':r.link.startsWith('https://www.ikea.cn/')?'宜家中国':r.link.includes('pillowperfect.com')?'Pillow Perfect':'IKEA 宜家'}
  }).filter(r=>x.day!=="2026-12-30"||studies22[r.link.split("/").pop()]?.recipe==="dec30")}}).sort((a,b)=>b.day.localeCompare(a.day))
- if(!next.length)throw Error();days=next;cnSummary()
+ if(!next.length||!next[0].rows.length||days[0]?.day>next[0].day)throw Error('empty or stale')
+ days=next;cnSummary()
  options('dates','历史日报',days.map(x=>[x.day+' · '+x.rows.length+' 款',x.day]))
  refreshFilters();render()
 }
@@ -208,24 +219,29 @@ function show(r){
 }
 function render(){
  $('cnBox').hidden=!cnActive();if(!days.length&&!data.mine.length&&mode==='latest')return
- const latest=days[0]?.day==='2026-12-31'?{...days[0],rows:days[0].rows.filter(r=>profile(r).recipe==='dec31')}:days[0]||{day:'暂无日报',rows:[]},all=days.flatMap(x=>x.rows),q=$('query').value.trim().toLowerCase()
+ const latest=latestReady(),all=days.flatMap(x=>x.rows),q=$('query').value.trim().toLowerCase()
  const extra=chinaRows.filter(r=>!all.some(x=>x.link===r.link))
  all.push(...data.mine,...extra)
+ const pending=days[0]?.rows.filter(r=>!hasDraft(r))||[]
+ const manual=$('manualQueue')
+ manual.hidden=!pending.length
+ manual.textContent=(days[0]?.day||'')+' · 待核可自选 '+pending.length+' 款'
+ if(mode==='manualQueue'&&!pending.length)mode='latest'
  const cnNew=latest.rows.filter(x=>x.cn).length
  $('newCN').textContent=latest.day+' · 中国 '+cnNew+' 款'
  $('newUS').textContent=latest.day+' · 国外 '+(latest.rows.length-cnNew)+' 款'
- let list=mode==='newCN'||mode==='newUS'?latest.rows.filter(x=>!!x.cn===(mode==='newCN')):cnActive()?all.filter(r=>r.cn&&(!$('cnFilter').value||r.brand===$('cnFilter').value)).sort((a,b)=>b.date.localeCompare(a.date)||Number(a.brand==='宜家中国')-Number(b.brand==='宜家中国')):mode==='mine'?data.mine:mode==='samples'?all.filter(r=>data.samples[r.link]):mode==='latest'?latest.rows:mode==='all'?all:mode==='stars'?all.filter(r=>stars.has(r.link)):all.filter(r=>r.date===mode)
+ let list=mode==='manualQueue'?pending:mode==='newCN'||mode==='newUS'?latest.rows.filter(x=>!!x.cn===(mode==='newCN')):cnActive()?all.filter(r=>r.cn&&(!$('cnFilter').value||r.brand===$('cnFilter').value)).sort((a,b)=>b.date.localeCompare(a.date)||Number(a.brand==='宜家中国')-Number(b.brand==='宜家中国')):mode==='mine'?data.mine:mode==='samples'?all.filter(r=>data.samples[r.link]):mode==='latest'?latest.rows:mode==='all'?all:mode==='stars'?all.filter(r=>stars.has(r.link)):all.filter(r=>r.date===mode)
  const removed=all.filter(r=>rejected.has(r.link))
  $('rejected').textContent='已淘汰 · '+removed.length
  list=mode==='rejected'?removed:list.filter(r=>!rejected.has(r.link))
  $('heading').textContent=mode==='rejected'?'已淘汰':mode==='mine'?'我的花型':mode==='samples'?'待打样':mode==='stars'?'我的收藏':mode==='all'?'全部花型':(mode==='latest'?latest.day:mode)+' 选款'
- $('status').textContent=(offline?'连接失败，显示本机缓存。':'')+'最新收录 '+latest.day+' · '+latest.rows.length+' 款　累计 '+days.length+' 期 / '+all.length+' 款'
- for(let id of ['newCN','newUS','china','all','latest','stars','rejected','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
+ $('status').textContent=(offline?'连接失败，显示本机缓存。':'')+(pending.length&&days[0].day!==latest.day?days[0].day+' 画稿准备中，可自选纹样。':'')+'最近可开款 '+latest.day+' · '+latest.rows.length+' 款　累计 '+days.length+' 期 / '+all.length+' 款'
+ for(let id of ['manualQueue','newCN','newUS','china','all','latest','stars','rejected','samples','mine'])$(id).setAttribute('aria-pressed',String(mode===id))
  if(cnActive()){
  $('heading').textContent='中国市场'
  $('status').textContent='中国选款参考 · '+list.length+' 款（含本机收录）'+(offline?' · 日报连接中或使用缓存':'')
  }
- if(mode==='newCN'||mode==='newUS')$('heading').textContent=$(mode).textContent
+ if(mode==='manualQueue'||mode==='newCN'||mode==='newUS')$('heading').textContent=$(mode).textContent
  if(mode==='rejected')$('status').textContent='只在当前浏览器隐藏。恢复后回到原列表，收藏和待打样记录保留。'
  $('dates').value=mode.startsWith('20')?mode:''
  list=list.filter(r=>(!$('type').value||$('type').value===r.product)&&(!$('kind').value||$('kind').value===r.kind)&&[r.product,r.kind,r.brand,r.code,r.link,r.date].join(' ').toLowerCase().includes(q))
@@ -250,14 +266,17 @@ async function sync(){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000)
  const chinaLoad=syncCN(ctl.signal)
  try{let res=await fetch('./feed.json?t='+Math.floor(Date.now()/60000),{cache:'no-store',signal:ctl.signal});if(!res.ok)throw Error()
- const data=await res.json();offline=false;install(data);try{localStorage.setItem('radarStaffFeed',JSON.stringify(data))}catch{}
- }catch{offline=true;if(days.length)render();else $('status').textContent='目录暂时无法连接，请点右上角检查更新。'}
+ const data=await res.json();offline=false;install(data);checkPage();try{localStorage.setItem('radarStaffFeed',JSON.stringify(data))}catch{}
+ }catch{offline=true;checkPage();if(days.length)render();else $('status').textContent='目录暂时无法连接，请点右上角检查更新。'}
  finally{await chinaLoad;clearTimeout(timer);busy=false;$('reload').disabled=false}
 }
 function switchTo(v){if(v==='china')$('cnImport').open=true;mode=v||'latest';if(cnActive())$('cnFilter').value='';
  if(cnActive()||location.hash==='#china')history.replaceState(null,'',location.pathname+location.search+(cnActive()?'#china':''))
  $('query').value=$('type').value=$('kind').value='';render()}
-for(let k of ['newCN','newUS','china','latest','all','stars','rejected','samples','mine'])$(k).onclick=()=>switchTo(k)
+const queueButton=make('button','待核可自选')
+queueButton.id='manualQueue';queueButton.hidden=true
+$('newUS').after(queueButton)
+for(let k of ['manualQueue','newCN','newUS','china','latest','all','stars','rejected','samples','mine'])$(k).onclick=()=>switchTo(k)
 $('dates').onchange=e=>switchTo(e.target.value);$('kind').onchange=$('type').onchange=$('query').oninput=render
 $('cnGo').onclick=()=>{switchTo('china');sync()}
 window.addEventListener('hashchange',()=>{switchTo(location.hash==='#china'?'china':'latest');sync()})
@@ -282,9 +301,10 @@ async function checkPage(force=false){
   if(!res.ok)return
   const source=(await res.text()).replace(/\r\n?/g,'\n')
   if(source.includes('function simulate(tile)')&&source.includes('id="reload"')){
-   const newer=!source.includes(pageCode)&&source.includes('function referenceKind(r)')
+   const newer=!source.includes(pageCode)&&source.includes('function referenceKind(r)')&&source.includes('function latestReady()')&&
+    !days.slice(0,2).some(issue=>issue.rows.some(r=>r.date>='2026-12-31'&&hasDraft(r)&&!source.includes(r.link.split('/').pop())))
    $('upgrade').hidden=!newer
-   if(newer&&!document.querySelector('dialog[open]')&&!document.hidden&&!document.querySelector('input:focus,textarea:focus,input[type=file]:valid:required')&&!$('cnImport').open){
+   if(newer&&mode==='latest'&&!$('query').value&&!$('type').value&&!$('kind').value&&!document.querySelector('dialog[open]')&&!document.hidden&&!document.querySelector('input:focus,textarea:focus,input[type=file]:valid:required')&&!$('cnImport').open){
     const tick=Number(sessionStorage.getItem('radarLastUpgrade')||0)
     if(Date.now()-tick>180000){sessionStorage.setItem('radarLastUpgrade',Date.now());location.replace(freshURL())}
    }
